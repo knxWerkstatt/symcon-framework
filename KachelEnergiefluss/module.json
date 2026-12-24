@@ -1,0 +1,14 @@
+{
+    "id": "{E62C8F35-01B1-47C1-8840-49B71BC45D91}",
+    "name": "KachelEnergiefluss",
+    "type": 3,
+    "vendor": "KNX Werkstatt",
+    "aliases": [
+        "Kachel Energiefluss"
+    ],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "KEF",
+    "url": "https://github.com/knxWerkstatt/symcon-framework"
+}

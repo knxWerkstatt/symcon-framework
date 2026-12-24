@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<!--
+  KachelEnergiefluss - Darstellung (HTML-SDK)
+  Hannes Hacker - KNX Werkstatt
+  Version: v1
+  Erstellt: 24.12.2026, 08:43
+  Grundlage: energiefluss_mockup_v3.html (Optik und Linienlogik 1:1), energiefluss_nachrichtenvertrag_v2.md.
+  Die Kachel rechnet nicht: Vorzeichen (+ = ins Gebäude), Ampel, Texte und Gebäudefarbe kommen fertig vom Modul.
+  Sie leitet nur Linienfarbe, Richtung und Animation aus kind, p, st und ui.thr ab und formatiert Zeitstempel.
+  Textfarbe per prefers-color-scheme (Symcon-Theme wird nicht übernommen, wie EnergieKachel).
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+html{color:#1d2733}
+@media (prefers-color-scheme:dark){html{color:#e6ecf2}}
+html,body{margin:0;background:transparent;font-size:14px;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+/* Kein eigenes Scrollen: Wischgesten sollen bei der Symcon-Seite ankommen */
+html,body{overflow:hidden}
+body{box-sizing:border-box;padding:4px}
+/* ---------- Kachel ---------- */
+.tile{--good:#22b35e;--warn:#e9a100;--crit:#e5484d;
+  --fin:#3d8bfd;--fout:#3d8bfd;      /* Flussfarbe rein/raus, je nach Einstellung */
+  --muted:color-mix(in srgb,currentColor 60%,transparent);
+  --line:color-mix(in srgb,currentColor 16%,transparent);
+  --pipe:color-mix(in srgb,currentColor 20%,transparent);
+  --well:color-mix(in srgb,currentColor 5%,transparent);
+  --g:32px;          /* Rinne für Sammelleitungen */
+  --step:22px;       /* Einrückung je Zeile bei Treppe */
+  container:tile / inline-size;font-size:14px}
+.ef{position:relative;display:grid;
+  grid-template-columns:var(--g) clamp(100px,24%,200px) var(--g) minmax(0,1fr);
+  grid-template-rows:auto auto auto auto;row-gap:16px}
+.blk{display:flex;flex-direction:column;gap:6px;min-width:0;position:relative;z-index:1}
+.blk-gen{grid-column:2/5;grid-row:1}
+.bld{grid-column:2;grid-row:2;align-self:center}
+.blk-con{grid-column:4;grid-row:2}
+.blk-hyb{grid-column:2/5;grid-row:3}
+.tfoot{grid-column:1/5;grid-row:4}
+.ef.nocon .blk-con{display:none}
+.ef.nocon .bld{grid-column:2/5;flex-direction:row;justify-content:center;gap:14px;text-align:left}
+.ef.nocon .bld .bt{align-items:flex-start}
+.blk h4{margin:0 0 -2px;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+/* Zeile: Icon | Name (+ Status nur bei Abweichung) | Wert + Zusatz */
+.row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;column-gap:10px;align-items:center;
+  padding:7px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--well);min-height:34px;
+  margin-left:calc(var(--k,0) * var(--step));transition:border-color .3s,margin .2s}
+.row svg.ic{width:24px;height:24px}
+.nm{min-width:0;display:flex;flex-direction:column;gap:1px}
+.nm .n{display:flex;align-items:center;gap:6px;min-width:0}
+.nm b{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stt{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.ok .stt{display:none}
+.rv{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.val{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;transition:opacity .3s}
+.inf{font-size:11.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Statussymbol */
+.sym{flex:none;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;line-height:1;font-style:normal}
+.ok .sym{color:var(--good);font-size:12px;opacity:.8}
+.ok .sym::before{content:"✓"}
+.late .sym{background:var(--warn);color:#1d2733}
+.late .sym::before{content:"?"}
+.fail .sym{background:var(--crit);color:#fff}
+.fail .sym::before{content:"✕"}
+.row.late{border-color:var(--warn)}
+.row.fail{border-color:var(--crit)}
+.row.fail .val,.row.fail .inf{opacity:.4}
+/* SOC-Balken (Akku) */
+.socbar{width:56px;height:5px;border-radius:3px;background:var(--pipe);overflow:hidden}
+.socbar i{display:block;height:100%;background:var(--muted)}
+
+/* Gebäude: Hausverbrauch + Netzzustand bzw. Zielwert, Farbe nach Einstellung */
+.bld{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border:1.5px solid var(--line);
+  border-radius:12px;background:var(--well);text-align:center;position:relative;z-index:1}
+.bld .bt{display:flex;flex-direction:column;align-items:center;gap:1px}
+.bld svg{width:54px;height:54px;flex:none}
+.bld .house{fill:color-mix(in srgb,var(--hc,var(--muted)) 22%,transparent);stroke:var(--hc,var(--muted));stroke-width:2.2;stroke-linejoin:round}
+.bld.good{--hc:var(--good)} .bld.warn{--hc:var(--warn)} .bld.crit{--hc:var(--crit)} .bld.unsure{--hc:var(--muted)}
+.bld .q{display:none;font-size:20px;font-weight:700;fill:currentColor}
+.bld.unsure .q{display:inline} .bld.unsure .door{display:none}
+.bld.unsure .gv,.bld.unsure .gs{opacity:.55}
+.bld .gl{font-size:11px;color:var(--muted);line-height:1.2}
+.bld .gv{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.bld .gs{font-size:12px;font-weight:600;line-height:1.25;color:var(--hc,var(--muted));font-variant-numeric:tabular-nums}
+.bld.unsure .gs{color:currentColor}
+
+/* Leitungen (SVG über dem Raster, unter den Kästen) */
+svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
+.seg{fill:none;stroke:var(--pipe);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.seg.flow{stroke-dasharray:7 6;animation:dash .65s linear infinite}
+.seg.flow.rev{animation-direction:reverse}
+.seg.g{stroke:var(--good)} .seg.r{stroke:var(--crit)}
+.seg.late{stroke-dasharray:7 6;opacity:.4}
+.seg.fail{stroke-dasharray:1 6}
+@keyframes dash{from{stroke-dashoffset:13}to{stroke-dashoffset:0}}
+/* Richtungspfeil: statisch, Farbe wie die Leitung */
+.arr{stroke:none}
+.arr.g{fill:var(--good)} .arr.r{fill:var(--crit)}
+/* Zeile mit Fluss: Rand links und Icon in Flussfarbe */
+.row.fg{border-left:6px solid var(--good)} .row.fr{border-left:6px solid var(--crit)}
+.row.fg svg.ic{color:var(--good)} .row.fr svg.ic{color:var(--crit)}
+.row.fail{border-left-color:var(--crit)}
+.arr.late{opacity:.45}
+
+/* Fußzeile */
+.tfoot{display:flex;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.tfoot .sym{flex:none}
+.tfoot time{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Schmal (Handy) */
+@container tile (max-width:420px){
+  .tile{--g:26px;--step:18px}
+  .ef{grid-template-columns:var(--g) 92px var(--g) minmax(0,1fr)}
+  .row{padding:6px 8px;column-gap:8px;grid-template-columns:22px minmax(0,1fr) auto}
+  .row svg.ic{width:22px;height:22px}
+  .val{font-size:18px}
+  .nm b{font-size:16px}
+  .bld svg{width:44px;height:44px}
+  .bld .gv{font-size:18px}
+  /* Verbraucherspalte ist schmal: Wert unter den Namen statt daneben */
+  .blk-con .row{grid-template-columns:22px minmax(0,1fr)}
+  .blk-con .rv{grid-column:2;text-align:left;flex-direction:row;gap:8px;align-items:baseline}
+  .blk-con .val{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){.tile *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+  <section class="tile" id="tile" aria-label="Energiefluss">
+    <div class="ef" id="ef">
+      <svg class="lines" id="lines" aria-hidden="true"></svg>
+      <div class="blk blk-gen" id="bGen"></div>
+      <div class="bld" id="bld">
+        <svg viewBox="0 0 54 54" aria-hidden="true"><path class="house" d="M6 26 L27 7 L48 26 V48 H6 Z"/><rect class="door" x="22" y="33" width="10" height="15" rx="1" fill="var(--hc,var(--muted))"/><text class="q" x="27" y="44" text-anchor="middle">?</text></svg>
+        <div class="bt">
+          <div class="gl">Hausverbrauch</div>
+          <div class="gv" id="gv">–</div>
+          <div class="gs" id="gs">–</div>
+        </div>
+      </div>
+      <div class="blk blk-con" id="bCon"></div>
+      <div class="blk blk-hyb" id="bHyb"></div>
+      <div class="tfoot" id="tf"><span class="sym"></span><span id="tTxt">–</span><time id="tTime"></time></div>
+    </div>
+  </section>
+
+<script>
+const DASH = '–';
+const has = v => v !== null && v !== undefined && v !== '';
+const two = n => String(n).padStart(2, '0');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+// Zeitstempel: heute nur "HH:MM", sonst "TT.MM. HH:MM"
+function stamp(sec) {
+  if (!has(sec) || sec <= 0) return DASH;
+  const d = new Date(sec * 1000), hm = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return d.toDateString() === new Date().toDateString() ? hm : `${two(d.getDate())}.${two(d.getMonth() + 1)}. ${hm}`;
+}
+let THR = 10;
+
+/* ---------- Symbole ---------- */
+const IC = {
+  plug: '<svg class="ic" viewBox="0 0 30 30"><path d="M11 4 V10 M19 4 V10 M8 10 H22 V15 a7 7 0 0 1 -14 0 Z M15 22 V27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  home: '<svg class="ic" viewBox="0 0 30 30"><path d="M4 15 L15 5 L26 15 M7 13 V26 H23 V13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  pv:   '<svg class="ic" viewBox="0 0 30 30"><circle cx="24" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 26 L8 12 H22 L26 26 Z M6 19 H24 M11 12 L10 26 M19 12 L20 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  wp:   '<svg class="ic" viewBox="0 0 30 30"><rect x="4" y="6" width="22" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="15" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M20 11 V19" stroke="currentColor" stroke-width="1.6"/></svg>',
+  heat: '<svg class="ic" viewBox="0 0 30 30"><path d="M8 25 V8 M15 25 V5 M22 25 V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M5 25 H25" stroke="currentColor" stroke-width="1.8"/></svg>',
+  ev:   '<svg class="ic" viewBox="0 0 30 30"><path d="M5 19 L8 12 H22 L25 19 V24 H5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="24" r="2" fill="currentColor"/><circle cx="20" cy="24" r="2" fill="currentColor"/></svg>',
+  bat:  '<svg class="ic" viewBox="0 0 30 30"><rect x="8" y="6" width="14" height="21" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="3" width="6" height="3" fill="currentColor"/><path d="M15 11 L12 17 H18 L15 23" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  grid: '<svg class="ic" viewBox="0 0 30 30"><path d="M15 3 L9 27 M15 3 L21 27 M8 9 H22 M7 15 H23 M11 20 H19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+};
+const kW = w => Math.abs(w) < 1000 ? Math.round(Math.abs(w)) + ' W' : (Math.abs(w) / 1000).toFixed(2).replace('.', ',') + ' kW';
+
+
+
+/* ---------- Kachel-Logik ---------- */
+const $ = id => document.getElementById(id);
+const RANK = { none:0, ok:0, late:1, fail:2 };
+const worst = ds => ds.reduce((w, d) => RANK[d.st] > RANK[w] ? d.st : w, 'ok');
+
+/* Bewertung eines Flusses: true = gut (grün), false = schlecht (rot), null = kein Fluss.
+   Erzeuger gut, Verbraucher schlecht, Akku gut, Netz: Bezug (p > 0, ins Gebäude) schlecht, Einspeisung gut. */
+function good(d) {
+  if (d.p === null || Math.abs(d.p) <= THR) return null;
+  if (d.kind === 'src') return true;
+  if (d.kind === 'load') return false;
+  if (d.kind === 'grid') return d.p < 0;
+  return true;   // Speicher: laden und entladen gut
+}
+// Farbe eines Abschnitts: grün, wenn der gute Anteil (Betrag) überwiegt
+function col(ds) {
+  let g = 0, b = 0;
+  ds.forEach(d => { const q = good(d); if (q === true) g += Math.abs(d.p); else if (q === false) b += Math.abs(d.p); });
+  return g >= b ? 'g' : 'r';
+}
+
+// Statustext nur bei Abweichung: "überfällig · Stand 17:41" bzw. "Ausfall · Stand 16:58"
+function statusText(r) {
+  if (r.st === 'late') return 'überfällig · Stand ' + stamp(r.ts);
+  if (r.st === 'fail') return 'Ausfall · Stand ' + stamp(r.ts);
+  return '';
+}
+function rowHtml(r) {
+  const st = ['ok', 'late', 'fail'].includes(r.st) ? r.st : 'none';
+  const q = good(r), fc = st === 'fail' || q === null ? '' : q ? ' fg' : ' fr';
+  const soc = r.soc && has(r.soc.raw)
+    ? `<span class="socbar" title="Ladestand"><i style="width:${Math.max(0, Math.min(100, Number(r.soc.raw)))}%"></i></span>` : '';
+  const inf = [r.inf, r.soc ? r.soc.txt : null].filter(has).map(esc).join(' · ');
+  return `<div class="row ${st}${fc}">${IC[r.icon] || IC.plug}
+    <div class="nm"><div class="n"><b>${esc(r.name || DASH)}</b>${st === 'none' ? '' : '<i class="sym"></i>'}</div><div class="stt">${esc(statusText(r))}</div></div>
+    <div class="rv"><div class="val">${esc(has(r.txt) ? r.txt : DASH)}</div>${inf ? `<div class="inf">${inf}</div>` : ''}${soc}</div></div>`;
+}
+
+let M = null, LINES = { gen: 'bus', hyb: 'bus' };
+function render(m) {
+  M = m;
+  if (m.ui && has(m.ui.thr)) THR = Number(m.ui.thr);
+  if (m.ui && m.ui.lines) LINES = m.ui.lines;
+  $('ef').classList.toggle('nocon', m.con.length === 0);
+  $('bGen').innerHTML = '<h4>Erzeuger</h4>' + m.gen.map(rowHtml).join('');
+  $('bCon').innerHTML = '<h4>Verbraucher</h4>' + m.con.map(rowHtml).join('');
+  $('bHyb').innerHTML = '<h4>Speicher / Netz</h4>' + m.hyb.map(rowHtml).join('');
+  // Treppe: Einrückung je Zeile = Abstand zur am weitesten entfernten Zeile
+  const gr = $('bGen').querySelectorAll('.row'), hr = $('bHyb').querySelectorAll('.row');
+  gr.forEach((el, k) => el.style.setProperty('--k', LINES.gen === 'stair' ? k : 0));
+  hr.forEach((el, k) => el.style.setProperty('--k', LINES.hyb === 'stair' ? hr.length - 1 - k : 0));
+  // Gebäude
+  const b = m.bld || {};
+  $('bld').className = 'bld ' + (['good', 'warn', 'crit'].includes(b.c) ? b.c : 'unsure');
+  $('gv').textContent = has(b.txt) ? b.txt : DASH;
+  $('gs').textContent = has(b.sub) ? b.sub : '';
+  // Fußzeile
+  const all = [...m.gen, ...m.con, ...m.hyb];
+  const late = all.filter(r => r.st === 'late').map(r => r.name), fail = all.filter(r => r.st === 'fail').map(r => r.name);
+  $('tf').className = 'tfoot ' + worst(all);
+  const watched = all.some(r => r.st === 'ok');
+  $('tTxt').textContent = !late.length && !fail.length ? (watched ? 'alle Quellen aktuell' : '')
+    : [fail.length ? 'Ausfall: ' + fail.join(', ') : '', late.length ? 'überfällig: ' + late.join(', ') : ''].filter(Boolean).join(' · ');
+  $('tTime').textContent = 'Stand ' + stamp(m.ts);
+  requestAnimationFrame(drawLines);
+}
+
+/* ---------- Leitungen ----------
+   Jeder Pfad wird zum Gebäude hin gezeichnet. net > THR: Fluss ins Gebäude (vorwärts, "in"),
+   net < -THR: aus dem Gebäude (rückwärts, "out"), sonst ruhend.
+   Status des Abschnitts = schlechtester beteiligter Status. arrowAt: Anteil der Pfadlänge für den Pfeil. */
+function seg(pts, net, st, arrowAt, cl) {
+  const d = 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+  const dir = net > THR ? 'in' : net < -THR ? 'out' : '';
+  let c = 'seg';
+  if (st === 'fail') c += ' fail';
+  else if (dir) c += ' ' + cl + (st === 'late' ? ' late' : ' flow' + (dir === 'out' ? ' rev' : ''));
+  let a = '';
+  if (dir && st !== 'fail' && arrowAt != null) a = arrow(pts, arrowAt, dir === 'in' ? 1 : -1, cl + (st === 'late' ? ' late' : ''));
+  return `<path class="${c}" d="${d}"/>` + a;
+}
+// Pfeil an Position t (0..1) entlang der Polylinie, Spitze in Pfadrichtung (sgn 1) oder dagegen (-1)
+function arrow(pts, t, sgn, cls) {
+  const L = []; let tot = 0;
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]); L.push(l); tot += l; }
+  if (tot < 6) return '';
+  let s = tot * t, i = 0;
+  while (i < L.length - 1 && s > L[i]) { s -= L[i]; i++; }
+  const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], ux = (x1 - x0) / L[i] * sgn, uy = (y1 - y0) / L[i] * sgn;
+  const x = x0 + (x1 - x0) * s / L[i], y = y0 + (y1 - y0) * s / L[i], h = 9, w = 5;
+  const tip = [x + ux * h / 2, y + uy * h / 2], bx = x - ux * h / 2, by = y - uy * h / 2;
+  const p = [tip, [bx - uy * w, by + ux * w], [bx + uy * w, by - ux * w]];
+  return `<polygon class="arr ${cls}" points="${p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}"/>`;
+}
+function drawLines() {
+  if (!M) return;
+  const ef = $('ef'), o = ef.getBoundingClientRect();
+  const R = el => { const b = el.getBoundingClientRect(); return { l:b.left-o.left, r:b.right-o.left, t:b.top-o.top, b:b.bottom-o.top, cx:(b.left+b.right)/2-o.left, cy:(b.top+b.bottom)/2-o.top }; };
+  const g = parseFloat(getComputedStyle($('tile')).getPropertyValue('--g'));
+  const B = R($('bld')), gutX = g / 2, out = [];
+  const rows = id => [...$(id).querySelectorAll('.row')].map((el, i) => ({ ...R(el), d: M[{bGen:'gen',bCon:'con',bHyb:'hyb'}[id]][i] }));
+  const sum = ds => ds.reduce((s, d) => s + (d.p || 0), 0);
+
+  // Sammelleitung: Zeilen von fern nach nah, danach Anschluss (Polylinie) ins Gebäude.
+  // Pfeile: auf jedem Stich (vor der Zeile) und am Gebäudeanschluss.
+  function bus(rs, busX, entry, entryArrow) {
+    rs.forEach(r => out.push(seg([[r.l, r.cy], [busX, r.cy]], r.d.p || 0, r.d.st, 0.5, col([r.d]))));
+    for (let i = 0; i < rs.length - 1; i++) {
+      const part = rs.slice(0, i + 1).map(r => r.d);
+      out.push(seg([[busX, rs[i].cy], [busX, rs[i + 1].cy]], sum(part), worst(part), null, col(part)));
+    }
+    const ds = rs.map(r => r.d);
+    out.push(seg([[busX, rs[rs.length - 1].cy], ...entry], sum(ds), worst(ds), entryArrow, col(ds)));
+  }
+
+  // Erzeuger (oben)
+  const gen = rows('bGen');
+  if (gen.length) {
+    if (LINES.gen !== 'stair') bus(gen, gutX, [[gutX, B.t - 8], [B.cx, B.t - 8], [B.cx, B.t]], 0.93);
+    else gen.forEach(r => out.push(seg([[r.l + 12, r.b], [r.l + 12, B.t]], (r.d.p || 0), r.d.st, 0.06, col([r.d]))));
+  }
+  // Hybride (unten): ferne Zeile zuerst
+  const hyb = rows('bHyb').reverse();
+  if (hyb.length) {
+    if (LINES.hyb !== 'stair') bus(hyb, gutX, [[gutX, B.b + 8], [B.cx, B.b + 8], [B.cx, B.b]], 0.93);
+    else hyb.forEach(r => out.push(seg([[r.l + 12, r.t], [r.l + 12, B.b]], (r.d.p || 0), r.d.st, 0.06, col([r.d]))));
+  }
+  // Verbraucher (rechts): Leitung in der zweiten Rinne, Anschluss auf Höhe Gebäudemitte
+  const con = rows('bCon');
+  if (con.length) {
+    const cx = B.r + g / 2;
+    const up = con.filter(r => r.cy <= B.cy), dn = con.filter(r => r.cy > B.cy).reverse();
+    if (up.length) bus(up, cx, [[cx, B.cy]]);
+    if (dn.length) bus(dn, cx, [[cx, B.cy]]);
+    const cd = con.map(r => r.d);
+    out.push(seg([[cx, B.cy], [B.r, B.cy]], sum(cd), worst(cd), null, col(cd)));
+  }
+  $('lines').innerHTML = out.join('');
+}
+new ResizeObserver(() => drawLines()).observe($('ef'));
+
+
+// Nur Nachrichten unseres Moduls annehmen (Vertrag energiefluss v2: gen, con, hyb, bld).
+// Alles andere wird verworfen, die letzte gültige Anzeige bleibt stehen.
+function isOwnMessage(m) {
+  return m !== null && typeof m === 'object'
+    && ['gen', 'con', 'hyb'].every(k => Array.isArray(m[k])) && m.bld !== null && typeof m.bld === 'object';
+}
+
+// Vom Modul aufgerufen (UpdateVisualizationValue bzw. erste Anzeige); Daten kommen als JSON-String
+function handleMessage(data) {
+  let m;
+  try {
+    m = typeof data === 'string' ? JSON.parse(data) : data;
+  } catch (e) {
+    console.warn('KachelEnergiefluss: Nachricht verworfen (kein JSON)', data);
+    return;
+  }
+  if (!isOwnMessage(m)) {
+    console.warn('KachelEnergiefluss: Nachricht verworfen (fremdes Format)', data);
+    return;
+  }
+  render(m);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,326 @@
+{
+    "elements": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "Teilnehmer",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Reihenfolge in der Liste = Reihenfolge in der Kachel. Vorzeichen wie Symcon-Energieverteilung: Erzeuger + = Erzeugung, Verbraucher + = Verbrauch, Speicher + = Laden, Netz + = Bezug. Invertieren dreht das um."
+                },
+                {
+                    "type": "List",
+                    "name": "Participants",
+                    "caption": "Teilnehmer",
+                    "rowCount": 10,
+                    "add": true,
+                    "delete": true,
+                    "changeOrder": true,
+                    "columns": [
+                        {
+                            "name": "Block",
+                            "caption": "Block",
+                            "width": "120px",
+                            "add": "con",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "Erzeuger",
+                                        "value": "gen"
+                                    },
+                                    {
+                                        "caption": "Verbraucher",
+                                        "value": "con"
+                                    },
+                                    {
+                                        "caption": "Hybrid",
+                                        "value": "hyb"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "name": "Name",
+                            "caption": "Name",
+                            "width": "160px",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "name": "Icon",
+                            "caption": "Symbol",
+                            "width": "110px",
+                            "add": "plug",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "PV",
+                                        "value": "pv"
+                                    },
+                                    {
+                                        "caption": "Haus",
+                                        "value": "home"
+                                    },
+                                    {
+                                        "caption": "Wärmepumpe",
+                                        "value": "wp"
+                                    },
+                                    {
+                                        "caption": "Heizstab",
+                                        "value": "heat"
+                                    },
+                                    {
+                                        "caption": "E-Auto",
+                                        "value": "ev"
+                                    },
+                                    {
+                                        "caption": "Akku",
+                                        "value": "bat"
+                                    },
+                                    {
+                                        "caption": "Netz",
+                                        "value": "grid"
+                                    },
+                                    {
+                                        "caption": "Steckdose",
+                                        "value": "plug"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "name": "HybridType",
+                            "caption": "Hybrid-Typ",
+                            "width": "110px",
+                            "add": "bat",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "Speicher",
+                                        "value": "bat"
+                                    },
+                                    {
+                                        "caption": "Netz",
+                                        "value": "grid"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "name": "PowerVariable",
+                            "caption": "Leistung W",
+                            "width": "200px",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectVariable",
+                                "validVariableTypes": [
+                                    1,
+                                    2
+                                ]
+                            }
+                        },
+                        {
+                            "name": "PowerVariable2",
+                            "caption": "2. Leistung W (Netz: Überschuss, Akku: Entladen)",
+                            "width": "200px",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectVariable",
+                                "validVariableTypes": [
+                                    1,
+                                    2
+                                ]
+                            }
+                        },
+                        {
+                            "name": "Invert",
+                            "caption": "Invertieren",
+                            "width": "90px",
+                            "add": false,
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        },
+                        {
+                            "name": "InfoVariable",
+                            "caption": "Zusatzinfo",
+                            "width": "180px",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectVariable"
+                            }
+                        },
+                        {
+                            "name": "SocVariable",
+                            "caption": "Ladestand %",
+                            "width": "160px",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectVariable",
+                                "validVariableTypes": [
+                                    1,
+                                    2
+                                ]
+                            }
+                        },
+                        {
+                            "name": "StatusMode",
+                            "caption": "Ampel",
+                            "width": "140px",
+                            "add": "none",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "keine",
+                                        "value": "none"
+                                    },
+                                    {
+                                        "caption": "Alter",
+                                        "value": "age"
+                                    },
+                                    {
+                                        "caption": "Instanzstatus",
+                                        "value": "instance"
+                                    },
+                                    {
+                                        "caption": "Variable (true = ok)",
+                                        "value": "bool"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "name": "LateAfter",
+                            "caption": "überfällig nach s",
+                            "width": "110px",
+                            "add": 120,
+                            "edit": {
+                                "type": "NumberSpinner",
+                                "minimum": 1
+                            }
+                        },
+                        {
+                            "name": "FailAfter",
+                            "caption": "Ausfall nach s",
+                            "width": "110px",
+                            "add": 600,
+                            "edit": {
+                                "type": "NumberSpinner",
+                                "minimum": 1
+                            }
+                        },
+                        {
+                            "name": "StatusObject",
+                            "caption": "Ampel-Objekt (Instanz/Variable)",
+                            "width": "200px",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectObject"
+                            }
+                        },
+                        {
+                            "name": "StatusInvert",
+                            "caption": "Ampel invertieren",
+                            "width": "110px",
+                            "add": false,
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Gebäude",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "SelectVariable",
+                    "name": "HouseVariable",
+                    "caption": "Hausverbrauch W",
+                    "validVariableTypes": [
+                        1,
+                        2
+                    ]
+                },
+                {
+                    "type": "Select",
+                    "name": "BuildingMode",
+                    "caption": "Gebäudefarbe",
+                    "options": [
+                        {
+                            "caption": "Einspeiser (Einspeisung grün, ausgeglichen gelb, Bezug rot)",
+                            "value": "einsp"
+                        },
+                        {
+                            "caption": "Eigenbedarf (ausgeglichen grün, Einspeisung gelb, Bezug rot)",
+                            "value": "eigen"
+                        }
+                    ]
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "BalancedThresholdW",
+                    "caption": "Netz gilt als ausgeglichen bis",
+                    "digits": 0,
+                    "minimum": 0,
+                    "suffix": " W"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Darstellung",
+            "expanded": false,
+            "items": [
+                {
+                    "type": "NumberSpinner",
+                    "name": "RunThresholdW",
+                    "caption": "Schwelle für Fluss und Richtung",
+                    "digits": 0,
+                    "minimum": 0,
+                    "suffix": " W"
+                },
+                {
+                    "type": "Select",
+                    "name": "LinesGen",
+                    "caption": "Linien Erzeuger",
+                    "options": [
+                        {
+                            "caption": "Sammelleitung",
+                            "value": "bus"
+                        },
+                        {
+                            "caption": "Treppe (für 2 bis 3 Zeilen)",
+                            "value": "stair"
+                        }
+                    ]
+                },
+                {
+                    "type": "Select",
+                    "name": "LinesHyb",
+                    "caption": "Linien Hybride",
+                    "options": [
+                        {
+                            "caption": "Sammelleitung",
+                            "value": "bus"
+                        },
+                        {
+                            "caption": "Treppe (für 2 bis 3 Zeilen)",
+                            "value": "stair"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

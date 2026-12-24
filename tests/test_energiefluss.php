@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Test KachelEnergiefluss: Nachricht für eine Beispielanlage (Platzhalter-IDs, keine Kundendaten)
+ * Aufruf: php tests/test_energiefluss.php [ausgabe.json]
+ * Hannes Hacker - KNX Werkstatt
+ * Version: v2
+ * Erstellt: 24.12.2026, 08:47
+ * v2: Platzhalter-IDs statt Anlagen-IDs
+ */
+
+require __DIR__ . '/ips_stubs.php';
+require __DIR__ . '/../KachelEnergiefluss/module.php';
+
+$now = time();
+$fail = 0;
+function check(string $what, $actual, $expected): void
+{
+    global $fail;
+    // Zahlen locker vergleichen (JSON macht aus 150.0 eine 150)
+    $ok = (is_numeric($actual) && is_numeric($expected)) ? (float) $actual === (float) $expected : $actual == $expected && gettype($actual) === gettype($expected);
+    if (!$ok) {
+        $fail++;
+    }
+    printf("%s %s: %s%s\n", $ok ? 'OK  ' : 'FAIL', $what, json_encode($actual, JSON_UNESCAPED_UNICODE),
+        $ok ? '' : ' (erwartet ' . json_encode($expected, JSON_UNESCAPED_UNICODE) . ')');
+}
+function v(int $id, $value, string $text, int $updated): void
+{
+    $GLOBALS['IPS_VARS'][$id] = ['value' => $value, 'text' => $text, 'updated' => $updated];
+}
+
+// Testwerte (Beispielanlage: 2 PV, Heizstab, Steckdose, 2 Speicher, Netz)
+v(10001, 150, '150 W', $now - 20);          // PV 1
+v(10002, 122, '122 W', $now - 200);         // PV 2, überfällig (> 120 s)
+v(10003, 660, '0,66 kW', $now - 5);         // Hausverbrauch
+v(10004, 0.0, '0 W', $now - 5);             // Shelly 3
+v(10005, 0, '0 W', $now - 5);               // Heizstab
+v(10006, '35.7°C 0kW', '35.7°C 0kW', $now - 5);
+v(10007, 380, '380 W', $now - 5);           // Akku 1 roh positiv = Entladen (deshalb Invert wie in der Energieverteilung)
+v(10008, 15, '15 %', $now - 5);
+v(10009, 0, '0 W', $now - 5);               // Akku 2
+v(10010, 23, '23 %', $now - 5);
+v(10011, 0, '0 W', $now - 5);               // Netz Bezug
+v(10012, 0, '0 W', $now - 5);               // Netz Überschuss
+v(10013, false, 'kein Alarm', $now - 5);    // Watchdog Akku 1 Alarm
+v(10014, false, 'kein Alarm', $now - 5);    // Watchdog Heizstab Alarm
+$GLOBALS['IPS_INSTANCES'][10015] = 102;     // ModBus Akku 2
+$GLOBALS['IPS_INSTANCES'][10016] = 104;     // Shelly 3 inaktiv
+
+$participants = [
+    ['Block' => 'gen', 'Name' => 'PV 1', 'Icon' => 'pv', 'PowerVariable' => 10001, 'StatusMode' => 'age', 'LateAfter' => 120, 'FailAfter' => 600],
+    ['Block' => 'gen', 'Name' => 'PV 2', 'Icon' => 'pv', 'PowerVariable' => 10002, 'StatusMode' => 'age', 'LateAfter' => 120, 'FailAfter' => 600],
+    ['Block' => 'con', 'Name' => 'Heizstab', 'Icon' => 'heat', 'PowerVariable' => 10005, 'InfoVariable' => 10006, 'StatusMode' => 'bool', 'StatusObject' => 10014, 'StatusInvert' => true],
+    ['Block' => 'con', 'Name' => 'Shelly 3', 'Icon' => 'plug', 'PowerVariable' => 10004, 'StatusMode' => 'instance', 'StatusObject' => 10016],
+    ['Block' => 'hyb', 'Name' => 'Akku 1', 'Icon' => 'bat', 'HybridType' => 'bat', 'PowerVariable' => 10007, 'Invert' => true, 'SocVariable' => 10008, 'StatusMode' => 'bool', 'StatusObject' => 10013, 'StatusInvert' => true],
+    ['Block' => 'hyb', 'Name' => 'Akku 2', 'Icon' => 'bat', 'HybridType' => 'bat', 'PowerVariable' => 10009, 'Invert' => true, 'SocVariable' => 10010, 'StatusMode' => 'instance', 'StatusObject' => 10015],
+    ['Block' => 'hyb', 'Name' => 'Netz', 'Icon' => 'grid', 'HybridType' => 'grid', 'PowerVariable' => 10011, 'PowerVariable2' => 10012, 'StatusMode' => 'age', 'LateAfter' => 120, 'FailAfter' => 600]
+];
+
+$m = new KachelEnergiefluss();
+$m->props = ['Participants' => json_encode($participants), 'HouseVariable' => 10003];
+$m->Create();
+$m->ApplyChanges();
+$msg = json_decode(end($m->sent), true);
+
+check('Anzahl Erzeuger', count($msg['gen']), 2);
+check('Anzahl Verbraucher', count($msg['con']), 2);
+check('Anzahl Hybride', count($msg['hyb']), 3);
+check('PV 1 p (+ ins Gebäude)', $msg['gen'][0]['p'], 150.0);
+check('PV 1 kind', $msg['gen'][0]['kind'], 'src');
+check('PV 1 Ampel', $msg['gen'][0]['st'], 'ok');
+check('PV 2 überfällig', $msg['gen'][1]['st'], 'late');
+check('Heizstab kind', $msg['con'][0]['kind'], 'load');
+check('Heizstab Ampel (Watchdog invertiert)', $msg['con'][0]['st'], 'ok');
+check('Heizstab inf', $msg['con'][0]['inf'], '35.7°C 0kW');
+check('Shelly 3 Instanz inaktiv', $msg['con'][1]['st'], 'fail');
+check('Akku 1 entlädt = + ins Gebäude', $msg['hyb'][0]['p'], 380.0);
+check('Akku 1 soc', $msg['hyb'][0]['soc'], ['txt' => '15 %', 'raw' => 15.0]);
+check('Akku 2 ruht', $msg['hyb'][1]['p'], 0.0);
+check('Netz kind', $msg['hyb'][2]['kind'], 'grid');
+check('Netz ausgeglichen', $msg['bld']['sub'], 'ausgeglichen');
+check('Gebäude Wert', $msg['bld']['txt'], '0,66 kW');
+check('Gebäude unsicher (PV überfällig, Shelly Ausfall)', $msg['bld']['c'], 'unsure');
+check('Zeitgeber aktiv (Ampel Alter)', $m->timers['AgeTimer'], 30000);
+check('Meldungen registriert (Leistung Akku 1)', isset($m->messages[10007]), true);
+
+// Netzbezug, alles ok: Gebäudefarbe rot (Einspeiser), Text Bezug
+v(10002, 122, '122 W', $now - 5);
+$GLOBALS['IPS_INSTANCES'][10016] = 102;
+v(10011, 1250, '1,25 kW', $now - 5);
+$m->Refresh();
+$msg2 = json_decode(end($m->sent), true);
+check('Netzbezug p', $msg2['hyb'][2]['p'], 1250.0);
+check('Netzbezug Text', $msg2['hyb'][2]['txt'], '1,25 kW');
+check('Gebäude Bezug', $msg2['bld']['sub'], 'Bezug 1,25 kW');
+check('Gebäude rot', $msg2['bld']['c'], 'crit');
+
+// Einspeisung über zweite Variable
+v(10011, 0, '0 W', $now - 5);
+v(10012, 800, '800 W', $now - 5);
+$m->Refresh();
+$msg3 = json_decode(end($m->sent), true);
+check('Einspeisung p', $msg3['hyb'][2]['p'], -800.0);
+check('Einspeisung Text (2. Variable)', $msg3['hyb'][2]['txt'], '800 W');
+check('Gebäude grün (Einspeiser)', $msg3['bld']['c'], 'good');
+$m->props['BuildingMode'] = 'eigen';
+$m->Refresh();
+check('Gebäude gelb (Eigenbedarf)', json_decode(end($m->sent), true)['bld']['c'], 'warn');
+
+// Initiale Anzeige enthält Skript
+$tile = $m->GetVisualizationTile();
+check('Kachel mit handleMessage', str_contains($tile, '<script>handleMessage('), true);
+
+if (isset($argv[1])) {
+    file_put_contents($argv[1], json_encode($msg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+}
+echo $fail ? "\n$fail Fehler\n" : "\nalle Prüfungen bestanden\n";
+exit($fail ? 1 : 0);
