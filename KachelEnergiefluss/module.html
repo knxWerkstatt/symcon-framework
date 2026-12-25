@@ -2,8 +2,10 @@
 <!--
   KachelEnergiefluss - Darstellung (HTML-SDK)
   Hannes Hacker - KNX Werkstatt
-  Version: v7
-  Erstellt: 25.12.2026, 16:45
+  Version: v8
+  Erstellt: 25.12.2026, 17:55
+  v8: Ränder wie Symcon-Standardkachel (Inhalt links/rechts 16 px innerhalb der Kachel); bei Treppe oben und unten
+      schmale linke Rinne; Fußzeile bleibt volle Breite; Rinnenbreite für schmale Kacheln greift jetzt (.ef statt .tile).
   v7: rechter Abstand zum Kachelrand +4 px (Skin-Variable --edge-r).
   v6: Flusspfeil in der Zeile links vom Symbol (← Abgang zum Gebäude, → ins Gerät); keine Pfeile mehr auf den Leitungen.
   v5: Gebäudekasten auch ohne Verbraucher linksbündig (Linien trafen bei Treppe nicht).
@@ -37,7 +39,7 @@ body{box-sizing:border-box;padding:4px}
   --row-radius:10px;
   --row-min-h:62px;              /* gleiche Höhe für alle Zeilen, auch ohne Ladestand */
   --head-align:right;            /* Bereichsüberschriften */
-  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;--fs-bld:22px;--edge-r:4px;--fs-net:15px;
+  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;--fs-bld:22px;--edge-r:16px;--fs-net:15px;
   --muted:color-mix(in srgb,currentColor 60%,transparent);
   --line:color-mix(in srgb,currentColor 16%,transparent);
   --pipe:color-mix(in srgb,currentColor 20%,transparent);
@@ -46,14 +48,15 @@ body{box-sizing:border-box;padding:4px}
   --step:22px;       /* Einrückung je Zeile bei Treppe */
   container:tile / inline-size;font-size:14px}
 .ef{position:relative;display:grid;padding-right:var(--edge-r);
-  grid-template-columns:var(--g) clamp(150px,30%,230px) var(--g) minmax(0,1fr);
+  grid-template-columns:var(--gl,var(--g)) clamp(150px,30%,230px) var(--g) minmax(0,1fr);
   grid-template-rows:auto auto auto auto;row-gap:16px}
 .blk{display:flex;flex-direction:column;gap:6px;min-width:0;position:relative;z-index:1}
 .blk-gen{grid-column:2/5;grid-row:1}
 .bld{grid-column:2;grid-row:2;align-self:center}
 .blk-con{grid-column:4;grid-row:2}
 .blk-hyb{grid-column:2/5;grid-row:3}
-.tfoot{grid-column:1/5;grid-row:4}
+.tfoot{grid-column:1/5;grid-row:4;margin-right:calc(-1 * var(--edge-r))}   /* Fußzeile volle Breite */
+.ef.stairs{--gl:16px}   /* beide Blöcke Treppe: keine Sammelleitung links, Zeilen bündig mit Symcon-Rand */
 .ef.nocon .blk-con{display:none}
 .ef.nocon .bld{grid-column:2/5;justify-self:start;width:min(100%,260px)}   /* linksbündig, damit Treppe und Sammelleitung treffen; ohne Verbraucher breiter */
 .blk h4{margin:0 0 -2px;text-align:var(--head-align);font-size:var(--fs-head);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -137,13 +140,13 @@ svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
 
 /* Schmal (Handy) */
 @container tile (max-width:420px){
-  .tile{--g:26px;--step:18px}
+  .ef{--g:26px;--step:18px}
   .row{padding:6px 8px;column-gap:6px;grid-template-columns:12px 22px minmax(0,1fr) auto}
   .row svg.ic{width:22px;height:22px}
   .val{font-size:18px}
   .nm b{font-size:16px}
   .ef{--fs-bld:17px;--fs-net:12.5px}
-  .ef{grid-template-columns:var(--g) 136px var(--g) minmax(0,1fr)}
+  .ef{grid-template-columns:var(--gl,var(--g)) 136px var(--g) minmax(0,1fr)}
   .bld{padding:5px 7px} .bl{grid-template-columns:24px minmax(0,1fr);column-gap:6px} .bl svg{width:24px;height:24px} .bl .lb{font-size:11px}
   /* Verbraucherspalte ist schmal: Wert unter den Namen statt daneben */
   .blk-con .row{grid-template-columns:12px 22px minmax(0,1fr)}
@@ -250,6 +253,7 @@ function render(m) {
   if (m.ui && has(m.ui.top)) document.body.style.paddingTop = Number(m.ui.top) + 'px';
   $('ef').classList.toggle('nocon', m.con.length === 0);
   $('ef').classList.toggle('nohyb', m.hyb.length === 0);
+  $('ef').classList.toggle('stairs', LINES.gen === 'stair' && LINES.hyb === 'stair');
   $('bGen').innerHTML = '<h4>Erzeuger</h4>' + m.gen.map(rowHtml).join('');
   $('bCon').innerHTML = '<h4>Verbraucher</h4>' + m.con.map(rowHtml).join('');
   $('bHyb').innerHTML = '<h4>Speicher</h4>' + m.hyb.map(rowHtml).join('');
@@ -312,8 +316,8 @@ function drawLines() {
   if (!M) return;
   const ef = $('ef'), o = ef.getBoundingClientRect();
   const R = el => { const b = el.getBoundingClientRect(); return { l:b.left-o.left, r:b.right-o.left, t:b.top-o.top, b:b.bottom-o.top, cx:(b.left+b.right)/2-o.left, cy:(b.top+b.bottom)/2-o.top }; };
-  const g = parseFloat(getComputedStyle($('tile')).getPropertyValue('--g'));
-  const B = R($('bld')), gutX = g / 2, out = [];
+  const cs = getComputedStyle($('ef')), g = parseFloat(cs.getPropertyValue('--g'));
+  const B = R($('bld')), gutX = (parseFloat(cs.getPropertyValue('--gl')) || g) / 2, out = [];
   const rows = id => [...$(id).querySelectorAll('.row')].map((el, i) => ({ ...R(el), d: M[{bGen:'gen',bCon:'con',bHyb:'hyb'}[id]][i] }));
   const sum = ds => ds.reduce((s, d) => s + (d.p || 0), 0);
 
