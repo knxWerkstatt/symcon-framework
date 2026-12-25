@@ -2,8 +2,9 @@
 <!--
   KachelEnergiefluss - Darstellung (HTML-SDK)
   Hannes Hacker - KNX Werkstatt
-  Version: v6
-  Erstellt: 25.12.2026, 16:30
+  Version: v7
+  Erstellt: 25.12.2026, 16:45
+  v7: rechter Abstand zum Kachelrand +4 px (Skin-Variable --edge-r).
   v6: Flusspfeil in der Zeile links vom Symbol (← Abgang zum Gebäude, → ins Gerät); keine Pfeile mehr auf den Leitungen.
   v5: Gebäudekasten auch ohne Verbraucher linksbündig (Linien trafen bei Treppe nicht).
   v4: Gebäude = ein Kasten mit zwei Zeilen: kleines Haus + Hausverbrauch, darunter Strommast + Netzleistung.
@@ -36,7 +37,7 @@ body{box-sizing:border-box;padding:4px}
   --row-radius:10px;
   --row-min-h:62px;              /* gleiche Höhe für alle Zeilen, auch ohne Ladestand */
   --head-align:right;            /* Bereichsüberschriften */
-  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;--fs-bld:22px;--fs-net:15px;
+  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;--fs-bld:22px;--edge-r:4px;--fs-net:15px;
   --muted:color-mix(in srgb,currentColor 60%,transparent);
   --line:color-mix(in srgb,currentColor 16%,transparent);
   --pipe:color-mix(in srgb,currentColor 20%,transparent);
@@ -44,7 +45,7 @@ body{box-sizing:border-box;padding:4px}
   --g:32px;          /* Rinne für Sammelleitungen */
   --step:22px;       /* Einrückung je Zeile bei Treppe */
   container:tile / inline-size;font-size:14px}
-.ef{position:relative;display:grid;
+.ef{position:relative;display:grid;padding-right:var(--edge-r);
   grid-template-columns:var(--g) clamp(150px,30%,230px) var(--g) minmax(0,1fr);
   grid-template-rows:auto auto auto auto;row-gap:16px}
 .blk{display:flex;flex-direction:column;gap:6px;min-width:0;position:relative;z-index:1}
