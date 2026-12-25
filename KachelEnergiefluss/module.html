@@ -2,9 +2,12 @@
 <!--
   KachelEnergiefluss - Darstellung (HTML-SDK)
   Hannes Hacker - KNX Werkstatt
-  Version: v1
-  Erstellt: 24.12.2026, 08:43
-  Grundlage: energiefluss_mockup_v3.html (Optik und Linienlogik 1:1), energiefluss_nachrichtenvertrag_v2.md.
+  Version: v2
+  Erstellt: 25.12.2026, 15:37
+  v2: Netz als Basiskomponente im Gebäude (Inselbetrieb n/a); Bereichsüberschriften rechtsbündig; alle Zeilen gleich
+      hoch; Zeilen und Gebäude ohne Hintergrund; Platz oben für die Symcon-Kachelüberschrift (ui.top);
+      Skin-Variablen (siehe .tile) als Vorbereitung für Skins in v2.0; Statuszeit als "letzter Wert" statt "Stand".
+  Grundlage: energiefluss_mockup_v3.html (Optik und Linienlogik 1:1), energiefluss_nachrichtenvertrag_v3.md.
   Die Kachel rechnet nicht: Vorzeichen (+ = ins Gebäude), Ampel, Texte und Gebäudefarbe kommen fertig vom Modul.
   Sie leitet nur Linienfarbe, Richtung und Animation aus kind, p, st und ui.thr ab und formatiert Zeitstempel.
   Textfarbe per prefers-color-scheme (Symcon-Theme wird nicht übernommen, wie EnergieKachel).
@@ -22,7 +25,14 @@ html,body{overflow:hidden}
 body{box-sizing:border-box;padding:4px}
 /* ---------- Kachel ---------- */
 .tile{--good:#22b35e;--warn:#e9a100;--crit:#e5484d;
-  --fin:#3d8bfd;--fout:#3d8bfd;      /* Flussfarbe rein/raus, je nach Einstellung */
+  /* Skin-Variablen: alles Optische, das sich je Kunde/Skin ändern kann, nur hier (v2.0: Skins überschreiben diese) */
+  --row-bg:transparent;          /* Hintergrund Teilnehmerzeile */
+  --bld-bg:transparent;          /* Hintergrund Gebäude */
+  --row-border:1.5px solid var(--line);
+  --row-radius:10px;
+  --row-min-h:62px;              /* gleiche Höhe für alle Zeilen, auch ohne Ladestand */
+  --head-align:right;            /* Bereichsüberschriften */
+  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;
   --muted:color-mix(in srgb,currentColor 60%,transparent);
   --line:color-mix(in srgb,currentColor 16%,transparent);
   --pipe:color-mix(in srgb,currentColor 20%,transparent);
@@ -42,20 +52,20 @@ body{box-sizing:border-box;padding:4px}
 .ef.nocon .blk-con{display:none}
 .ef.nocon .bld{grid-column:2/5;flex-direction:row;justify-content:center;gap:14px;text-align:left}
 .ef.nocon .bld .bt{align-items:flex-start}
-.blk h4{margin:0 0 -2px;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.blk h4{margin:0 0 -2px;text-align:var(--head-align);font-size:var(--fs-head);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 
 /* Zeile: Icon | Name (+ Status nur bei Abweichung) | Wert + Zusatz */
 .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;column-gap:10px;align-items:center;
-  padding:7px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--well);min-height:34px;
+  padding:7px 10px;border:var(--row-border);border-radius:var(--row-radius);background:var(--row-bg);min-height:var(--row-min-h);box-sizing:border-box;
   margin-left:calc(var(--k,0) * var(--step));transition:border-color .3s,margin .2s}
 .row svg.ic{width:24px;height:24px}
 .nm{min-width:0;display:flex;flex-direction:column;gap:1px}
 .nm .n{display:flex;align-items:center;gap:6px;min-width:0}
-.nm b{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm b{font-size:var(--fs-name);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stt{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row.ok .stt{display:none}
 .rv{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
-.val{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;transition:opacity .3s}
+.val{font-size:var(--fs-val);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;transition:opacity .3s}
 .inf{font-size:11.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 /* Statussymbol */
 .sym{flex:none;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;line-height:1;font-style:normal}
@@ -73,8 +83,8 @@ body{box-sizing:border-box;padding:4px}
 .socbar i{display:block;height:100%;background:var(--muted)}
 
 /* Gebäude: Hausverbrauch + Netzzustand bzw. Zielwert, Farbe nach Einstellung */
-.bld{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border:1.5px solid var(--line);
-  border-radius:12px;background:var(--well);text-align:center;position:relative;z-index:1}
+.bld{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border:var(--row-border);
+  border-radius:calc(var(--row-radius) + 2px);background:var(--bld-bg);text-align:center;position:relative;z-index:1}
 .bld .bt{display:flex;flex-direction:column;align-items:center;gap:1px}
 .bld svg{width:54px;height:54px;flex:none}
 .bld .house{fill:color-mix(in srgb,var(--hc,var(--muted)) 22%,transparent);stroke:var(--hc,var(--muted));stroke-width:2.2;stroke-linejoin:round}
@@ -87,6 +97,17 @@ body{box-sizing:border-box;padding:4px}
 .bld .gs{font-size:12px;font-weight:600;line-height:1.25;color:var(--hc,var(--muted));font-variant-numeric:tabular-nums}
 .bld.unsure .gs{color:currentColor}
 
+/* Netz im Gebäude (Basiskomponente) */
+.net{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);width:100%;display:flex;flex-direction:column;align-items:center;gap:1px}
+.net .nh{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.net .nh svg{width:18px;height:18px}
+.net .nv{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
+.net.in .nv{color:var(--crit)} .net.out .nv{color:var(--good)}
+.net .nst{font-size:11px}
+.net.ok .nst,.net.none .nst{display:none}
+.net.none .sym{display:none}
+.net.fail .nv{opacity:.4}
+.ef.nohyb .blk-hyb{display:none}
 /* Leitungen (SVG über dem Raster, unter den Kästen) */
 svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
 .seg{fill:none;stroke:var(--pipe);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
@@ -138,7 +159,11 @@ svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
         <div class="bt">
           <div class="gl">Hausverbrauch</div>
           <div class="gv" id="gv">–</div>
-          <div class="gs" id="gs">–</div>
+        </div>
+        <div class="net none" id="net">
+          <div class="nh" id="nh"></div>
+          <div class="nv" id="nv">–</div>
+          <div class="nst" id="nst"></div>
         </div>
       </div>
       <div class="blk blk-con" id="bCon"></div>
@@ -171,7 +196,6 @@ const IC = {
   bat:  '<svg class="ic" viewBox="0 0 30 30"><rect x="8" y="6" width="14" height="21" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="3" width="6" height="3" fill="currentColor"/><path d="M15 11 L12 17 H18 L15 23" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
   grid: '<svg class="ic" viewBox="0 0 30 30"><path d="M15 3 L9 27 M15 3 L21 27 M8 9 H22 M7 15 H23 M11 20 H19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'
 };
-const kW = w => Math.abs(w) < 1000 ? Math.round(Math.abs(w)) + ' W' : (Math.abs(w) / 1000).toFixed(2).replace('.', ',') + ' kW';
 
 
 
@@ -196,10 +220,10 @@ function col(ds) {
   return g >= b ? 'g' : 'r';
 }
 
-// Statustext nur bei Abweichung: "überfällig · Stand 17:41" bzw. "Ausfall · Stand 16:58"
+// Statustext nur bei Abweichung; Zeit = letzte Aktualisierung des Werts, nicht Zeitpunkt des Ausfalls
 function statusText(r) {
-  if (r.st === 'late') return 'überfällig · Stand ' + stamp(r.ts);
-  if (r.st === 'fail') return 'Ausfall · Stand ' + stamp(r.ts);
+  if (r.st === 'late') return 'überfällig · letzter Wert ' + stamp(r.ts);
+  if (r.st === 'fail') return 'Ausfall · letzter Wert ' + stamp(r.ts);
   return '';
 }
 function rowHtml(r) {
@@ -218,10 +242,12 @@ function render(m) {
   M = m;
   if (m.ui && has(m.ui.thr)) THR = Number(m.ui.thr);
   if (m.ui && m.ui.lines) LINES = m.ui.lines;
+  if (m.ui && has(m.ui.top)) document.body.style.paddingTop = Number(m.ui.top) + 'px';
   $('ef').classList.toggle('nocon', m.con.length === 0);
+  $('ef').classList.toggle('nohyb', m.hyb.length === 0);
   $('bGen').innerHTML = '<h4>Erzeuger</h4>' + m.gen.map(rowHtml).join('');
   $('bCon').innerHTML = '<h4>Verbraucher</h4>' + m.con.map(rowHtml).join('');
-  $('bHyb').innerHTML = '<h4>Speicher / Netz</h4>' + m.hyb.map(rowHtml).join('');
+  $('bHyb').innerHTML = '<h4>Speicher</h4>' + m.hyb.map(rowHtml).join('');
   // Treppe: Einrückung je Zeile = Abstand zur am weitesten entfernten Zeile
   const gr = $('bGen').querySelectorAll('.row'), hr = $('bHyb').querySelectorAll('.row');
   gr.forEach((el, k) => el.style.setProperty('--k', LINES.gen === 'stair' ? k : 0));
@@ -230,9 +256,16 @@ function render(m) {
   const b = m.bld || {};
   $('bld').className = 'bld ' + (['good', 'warn', 'crit'].includes(b.c) ? b.c : 'unsure');
   $('gv').textContent = has(b.txt) ? b.txt : DASH;
-  $('gs').textContent = has(b.sub) ? b.sub : '';
+  // Netz: Pfeil und Farbe nach Richtung (Bezug rot, Einspeisung grün), Inselbetrieb n/a
+  const g = m.grid || { island: true, st: 'none' };
+  const gst = ['ok', 'late', 'fail'].includes(g.st) ? g.st : 'none';
+  const dir = g.island || g.p === null || g.p === undefined ? '' : g.p > THR ? 'in' : g.p < -THR ? 'out' : '';
+  $('net').className = 'net ' + gst + (dir ? ' ' + dir : '');
+  $('nh').innerHTML = IC.grid + '<span>Netz</span><i class="sym"></i>';
+  $('nv').textContent = (dir === 'in' ? '↓ ' : dir === 'out' ? '↑ ' : '') + (has(b.sub) ? b.sub : DASH) + (g.island ? ' · Inselbetrieb' : '');
+  $('nst').textContent = statusText(g);
   // Fußzeile
-  const all = [...m.gen, ...m.con, ...m.hyb];
+  const all = [...m.gen, ...m.con, ...m.hyb, ...(m.grid && !m.grid.island ? [{ ...m.grid, name: 'Netz' }] : [])];
   const late = all.filter(r => r.st === 'late').map(r => r.name), fail = all.filter(r => r.st === 'fail').map(r => r.name);
   $('tf').className = 'tfoot ' + worst(all);
   const watched = all.some(r => r.st === 'ok');
@@ -317,11 +350,12 @@ function drawLines() {
 new ResizeObserver(() => drawLines()).observe($('ef'));
 
 
-// Nur Nachrichten unseres Moduls annehmen (Vertrag energiefluss v2: gen, con, hyb, bld).
+// Nur Nachrichten unseres Moduls annehmen (Vertrag energiefluss v3: gen, con, hyb, grid, bld).
 // Alles andere wird verworfen, die letzte gültige Anzeige bleibt stehen.
 function isOwnMessage(m) {
   return m !== null && typeof m === 'object'
-    && ['gen', 'con', 'hyb'].every(k => Array.isArray(m[k])) && m.bld !== null && typeof m.bld === 'object';
+    && ['gen', 'con', 'hyb'].every(k => Array.isArray(m[k])) && m.bld !== null && typeof m.bld === 'object'
+    && m.grid !== null && typeof m.grid === 'object';
 }
 
 // Vom Modul aufgerufen (UpdateVisualizationValue bzw. erste Anzeige); Daten kommen als JSON-String

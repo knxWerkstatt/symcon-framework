@@ -7,7 +7,7 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Reihenfolge in der Liste = Reihenfolge in der Kachel. Vorzeichen wie Symcon-Energieverteilung: Erzeuger + = Erzeugung, Verbraucher + = Verbrauch, Speicher + = Laden, Netz + = Bezug. Invertieren dreht das um."
+                    "caption": "Reihenfolge in der Liste = Reihenfolge in der Kachel. Das Netz wird nicht hier, sondern unter „Netz“ eingestellt. Vorzeichen wie Symcon-Energieverteilung: Erzeuger + = Erzeugung, Verbraucher + = Verbrauch, Speicher + = Laden. Invertieren dreht das um."
                 },
                 {
                     "type": "List",
@@ -35,7 +35,7 @@
                                         "value": "con"
                                     },
                                     {
-                                        "caption": "Hybrid",
+                                        "caption": "Speicher",
                                         "value": "hyb"
                                     }
                                 ]
@@ -94,27 +94,8 @@
                             }
                         },
                         {
-                            "name": "HybridType",
-                            "caption": "Hybrid-Typ",
-                            "width": "110px",
-                            "add": "bat",
-                            "edit": {
-                                "type": "Select",
-                                "options": [
-                                    {
-                                        "caption": "Speicher",
-                                        "value": "bat"
-                                    },
-                                    {
-                                        "caption": "Netz",
-                                        "value": "grid"
-                                    }
-                                ]
-                            }
-                        },
-                        {
                             "name": "PowerVariable",
-                            "caption": "Leistung W",
+                            "caption": "Leistung",
                             "width": "200px",
                             "add": 0,
                             "edit": {
@@ -127,7 +108,7 @@
                         },
                         {
                             "name": "PowerVariable2",
-                            "caption": "2. Leistung W (Netz: Überschuss, Akku: Entladen)",
+                            "caption": "2. Leistung (Speicher: Entladen)",
                             "width": "200px",
                             "add": 0,
                             "edit": {
@@ -135,6 +116,25 @@
                                 "validVariableTypes": [
                                     1,
                                     2
+                                ]
+                            }
+                        },
+                        {
+                            "name": "Unit",
+                            "caption": "Einheit",
+                            "width": "80px",
+                            "add": "W",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "W",
+                                        "value": "W"
+                                    },
+                                    {
+                                        "caption": "kW",
+                                        "value": "kW"
+                                    }
                                 ]
                             }
                         },
@@ -240,6 +240,103 @@
         },
         {
             "type": "ExpansionPanel",
+            "caption": "Netz",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "CheckBox",
+                    "name": "GridConnected",
+                    "caption": "Netzanschluss vorhanden (aus = Inselbetrieb, Anzeige n/a)"
+                },
+                {
+                    "type": "SelectVariable",
+                    "name": "GridVariable",
+                    "caption": "Leistung (+ = Bezug)",
+                    "validVariableTypes": [
+                        1,
+                        2
+                    ]
+                },
+                {
+                    "type": "SelectVariable",
+                    "name": "GridVariable2",
+                    "caption": "2. Leistung (Überschuss/Einspeisung, wird abgezogen; optional)",
+                    "validVariableTypes": [
+                        1,
+                        2
+                    ]
+                },
+                {
+                    "type": "Select",
+                    "name": "GridUnit",
+                    "caption": "Einheit",
+                    "options": [
+                        {
+                            "caption": "W",
+                            "value": "W"
+                        },
+                        {
+                            "caption": "kW",
+                            "value": "kW"
+                        }
+                    ]
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "GridInvert",
+                    "caption": "Invertieren"
+                },
+                {
+                    "type": "Select",
+                    "name": "GridStatusMode",
+                    "caption": "Ampel",
+                    "options": [
+                        {
+                            "caption": "keine",
+                            "value": "none"
+                        },
+                        {
+                            "caption": "Alter",
+                            "value": "age"
+                        },
+                        {
+                            "caption": "Instanzstatus",
+                            "value": "instance"
+                        },
+                        {
+                            "caption": "Variable (true = ok)",
+                            "value": "bool"
+                        }
+                    ]
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "GridLateAfter",
+                    "caption": "überfällig nach",
+                    "minimum": 1,
+                    "suffix": " s"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "GridFailAfter",
+                    "caption": "Ausfall nach",
+                    "minimum": 1,
+                    "suffix": " s"
+                },
+                {
+                    "type": "SelectObject",
+                    "name": "GridStatusObject",
+                    "caption": "Ampel-Objekt (Instanz/Variable)"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "GridStatusInvert",
+                    "caption": "Ampel invertieren"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "caption": "Gebäude",
             "expanded": true,
             "items": [
@@ -284,6 +381,14 @@
             "items": [
                 {
                     "type": "NumberSpinner",
+                    "name": "TitleSpace",
+                    "caption": "Platz oben für die Kachelüberschrift",
+                    "minimum": 0,
+                    "maximum": 80,
+                    "suffix": " px"
+                },
+                {
+                    "type": "NumberSpinner",
                     "name": "RunThresholdW",
                     "caption": "Schwelle für Fluss und Richtung",
                     "digits": 0,
@@ -308,7 +413,7 @@
                 {
                     "type": "Select",
                     "name": "LinesHyb",
-                    "caption": "Linien Hybride",
+                    "caption": "Linien Speicher",
                     "options": [
                         {
                             "caption": "Sammelleitung",

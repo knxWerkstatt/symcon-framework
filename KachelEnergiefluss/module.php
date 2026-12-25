@@ -8,10 +8,12 @@ declare(strict_types=1);
  * Teilnehmer frei konfigurierbar (Liste im Instanzformular), keine IDs im Code. Das Modul schreibt nie.
  *
  * Hannes Hacker - KNX Werkstatt
- * Version: v1
- * Erstellt: 24.12.2026, 08:43
+ * Version: v2
+ * Erstellt: 25.12.2026, 15:37
+ * v2: Netz als Basiskomponente (eigene Einstellungen, Anzeige im Gebäude, Inselbetrieb = n/a), nicht mehr in der
+ *     Teilnehmerliste; Einheit W/kW je Teilnehmer und für Netz; Platz für die Kachelüberschrift (ui.top).
  *
- * Grundlage: energiefluss_mockup_v3.html, energiefluss_nachrichtenvertrag_v2.md, energiefluss_variablenliste_v4.md
+ * Grundlage: energiefluss_mockup_v3.html, energiefluss_nachrichtenvertrag_v3.md, energiefluss_variablenliste_v4.md
  * - Vorzeichen: Konvention wie Symcon-Energieverteilung (Invert-Häkchen 1:1 übertragbar), das Modul
  *   normiert auf "+ = ins Gebäude".
  * - Anzeigetexte 1:1 per GetValueFormatted; das Modul formatiert nur den Netzzustand am Gebäude.
@@ -39,6 +41,18 @@ class KachelEnergiefluss extends IPSModule
 
         // Gebäude
         $this->RegisterPropertyInteger('HouseVariable', 0);
+
+        // Netz als Basiskomponente; GridConnected false = Inselbetrieb (Anzeige n/a)
+        $this->RegisterPropertyBoolean('GridConnected', true);
+        $this->RegisterPropertyInteger('GridVariable', 0);       // + = Bezug
+        $this->RegisterPropertyInteger('GridVariable2', 0);      // optional Überschuss, wird abgezogen
+        $this->RegisterPropertyBoolean('GridInvert', false);
+        $this->RegisterPropertyString('GridUnit', 'W');          // W | kW
+        $this->RegisterPropertyString('GridStatusMode', self::STATUS_NONE);
+        $this->RegisterPropertyInteger('GridLateAfter', 120);
+        $this->RegisterPropertyInteger('GridFailAfter', 600);
+        $this->RegisterPropertyInteger('GridStatusObject', 0);
+        $this->RegisterPropertyBoolean('GridStatusInvert', false);
         $this->RegisterPropertyString('BuildingMode', 'einsp');      // einsp | eigen
         $this->RegisterPropertyFloat('BalancedThresholdW', 50);
 
@@ -46,6 +60,7 @@ class KachelEnergiefluss extends IPSModule
         $this->RegisterPropertyFloat('RunThresholdW', 10);
         $this->RegisterPropertyString('LinesGen', 'bus');           // bus | stair
         $this->RegisterPropertyString('LinesHyb', 'bus');
+        $this->RegisterPropertyInteger('TitleSpace', 28);         // px oben frei für die Symcon-Kachelüberschrift
 
         $this->RegisterTimer('AgeTimer', 0, 'KEF_Refresh($_IPS[\'TARGET\']);');
 
@@ -68,7 +83,7 @@ class KachelEnergiefluss extends IPSModule
         // Auf alle verwendeten Variablen anmelden
         $useAge = false;
         $watched = [$this->ReadPropertyInteger('HouseVariable')];
-        foreach ($this->GetParticipants() as $p) {
+        foreach (array_merge($this->GetParticipants(), $this->GetGrid() ? [$this->GetGrid()] : []) as $p) {
             $watched = array_merge($watched, [$p['PowerVariable'], $p['PowerVariable2'], $p['InfoVariable'], $p['SocVariable']]);
             if ($p['StatusMode'] === self::STATUS_BOOL) {
                 $watched[] = $p['StatusObject'];
@@ -120,20 +135,27 @@ class KachelEnergiefluss extends IPSModule
     private function GetFullUpdateMessage(): string
     {
         $blocks = ['gen' => [], 'con' => [], 'hyb' => []];
-        $grid = null;
         $newest = [];
         foreach ($this->GetParticipants() as $p) {
             $row = $this->Row($p);
             $blocks[$p['Block']][] = $row;
-            if ($row['kind'] === 'grid' && $grid === null) {
-                $grid = $row;
-            }
             if ($row['ts'] !== null) {
                 $newest[] = $row['ts'];
             }
         }
 
-        $all = array_merge($blocks['gen'], $blocks['con'], $blocks['hyb']);
+        // Netz: Basiskomponente, keine Zeile; Inselbetrieb ohne Werte
+        $gridConfig = $this->GetGrid();
+        $grid = ['island' => true, 'st' => 'none', 'ts' => null, 'p' => null];
+        if ($gridConfig !== null) {
+            $g = $this->Row($gridConfig);
+            $grid = ['island' => false, 'st' => $g['st'], 'ts' => $g['ts'], 'p' => $g['p']];
+            if ($g['ts'] !== null) {
+                $newest[] = $g['ts'];
+            }
+        }
+
+        $all = array_merge($blocks['gen'], $blocks['con'], $blocks['hyb'], [$grid]);
         $complete = true;
         foreach ($all as $row) {
             if ($row['st'] === 'late' || $row['st'] === 'fail') {
@@ -144,6 +166,7 @@ class KachelEnergiefluss extends IPSModule
         $message = [
             'ui'  => [
                 'thr'   => $this->ReadPropertyFloat('RunThresholdW'),
+                'top'   => max(0, $this->ReadPropertyInteger('TitleSpace')),
                 'lines' => [
                     'gen' => $this->ReadPropertyString('LinesGen') === 'stair' ? 'stair' : 'bus',
                     'hyb' => $this->ReadPropertyString('LinesHyb') === 'stair' ? 'stair' : 'bus'
@@ -152,6 +175,7 @@ class KachelEnergiefluss extends IPSModule
             'gen' => $blocks['gen'],
             'con' => $blocks['con'],
             'hyb' => $blocks['hyb'],
+            'grid' => $grid,
             'bld' => $this->Building($grid, $complete),
             'ts'  => count($newest) ? max($newest) : null
         ];
@@ -179,7 +203,8 @@ class KachelEnergiefluss extends IPSModule
                 'Block'          => $block,
                 'Name'           => (string) ($p['Name'] ?? ''),
                 'Icon'           => (string) ($p['Icon'] ?? 'plug'),
-                'HybridType'     => ($p['HybridType'] ?? 'bat') === 'grid' ? 'grid' : 'bat',
+                'Kind'           => $block === 'gen' ? 'src' : ($block === 'con' ? 'load' : 'bat'),
+                'Factor'         => ($p['Unit'] ?? 'W') === 'kW' ? 1000.0 : 1.0,
                 'PowerVariable'  => (int) ($p['PowerVariable'] ?? 0),
                 'PowerVariable2' => (int) ($p['PowerVariable2'] ?? 0),
                 'Invert'         => (bool) ($p['Invert'] ?? false),
@@ -196,9 +221,37 @@ class KachelEnergiefluss extends IPSModule
         return $out;
     }
 
+    /**
+     * Netz-Einstellungen in derselben Form wie ein Teilnehmer; null = Inselbetrieb.
+     */
+    private function GetGrid(): ?array
+    {
+        if (!$this->ReadPropertyBoolean('GridConnected')) {
+            return null;
+        }
+        $mode = $this->ReadPropertyString('GridStatusMode');
+        return [
+            'Block'          => 'grid',
+            'Name'           => 'Netz',
+            'Icon'           => 'grid',
+            'Kind'           => 'grid',
+            'Factor'         => $this->ReadPropertyString('GridUnit') === 'kW' ? 1000.0 : 1.0,
+            'PowerVariable'  => $this->ReadPropertyInteger('GridVariable'),
+            'PowerVariable2' => $this->ReadPropertyInteger('GridVariable2'),
+            'Invert'         => $this->ReadPropertyBoolean('GridInvert'),
+            'InfoVariable'   => 0,
+            'SocVariable'    => 0,
+            'StatusMode'     => in_array($mode, [self::STATUS_AGE, self::STATUS_INSTANCE, self::STATUS_BOOL], true) ? $mode : self::STATUS_NONE,
+            'LateAfter'      => max(1, $this->ReadPropertyInteger('GridLateAfter')),
+            'FailAfter'      => max(1, $this->ReadPropertyInteger('GridFailAfter')),
+            'StatusObject'   => $this->ReadPropertyInteger('GridStatusObject'),
+            'StatusInvert'   => $this->ReadPropertyBoolean('GridStatusInvert')
+        ];
+    }
+
     private function Row(array $p): array
     {
-        $kind = $p['Block'] === 'gen' ? 'src' : ($p['Block'] === 'con' ? 'load' : $p['HybridType']);
+        $kind = $p['Kind'];
         $v1 = $this->ReadFloat($p['PowerVariable']);
         $v2 = $this->ReadFloat($p['PowerVariable2']);
         $ts = $this->Newest([$this->ReadUpdated($p['PowerVariable']), $this->ReadUpdated($p['PowerVariable2'])]);
@@ -213,8 +266,12 @@ class KachelEnergiefluss extends IPSModule
                 ? $this->ReadFormatted($p['PowerVariable2'])
                 : $this->ReadFormatted($p['PowerVariable']);
         }
-        if ($raw !== null && $p['Invert']) {
-            $raw = -$raw;
+        if ($raw !== null) {
+            // Einheit: Variablen in kW werden auf W umgerechnet (Schwellen und Netzzustand rechnen in W)
+            $raw *= $p['Factor'];
+            if ($p['Invert']) {
+                $raw = -$raw;
+            }
         }
 
         // Normierung auf "+ = ins Gebäude"
@@ -279,11 +336,17 @@ class KachelEnergiefluss extends IPSModule
     // Gebäude
     // ---------------------------------------------------------------------
 
-    private function Building(?array $grid, bool $complete): array
+    private function Building(array $grid, bool $complete): array
     {
         $house = $this->ReadPropertyInteger('HouseVariable');
         $building = ['txt' => $this->ReadFormatted($house), 'sub' => null, 'c' => 'unsure'];
-        if ($grid === null || $grid['p'] === null) {
+        if ($grid['island']) {
+            // Inselbetrieb: kein Netzzustand, Gebäudefarbe nur nach Vollständigkeit
+            $building['sub'] = 'n/a';
+            $building['c'] = $complete ? 'good' : 'unsure';
+            return $building;
+        }
+        if ($grid['p'] === null) {
             return $building;
         }
 

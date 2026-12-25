@@ -6,8 +6,9 @@ declare(strict_types=1);
  * Test KachelEnergiefluss: Nachricht für eine Beispielanlage (Platzhalter-IDs, keine Kundendaten)
  * Aufruf: php tests/test_energiefluss.php [ausgabe.json]
  * Hannes Hacker - KNX Werkstatt
- * Version: v2
- * Erstellt: 24.12.2026, 08:47
+ * Version: v3
+ * Erstellt: 25.12.2026, 15:37
+ * v3: Netz als Basiskomponente (Eigenschaften statt Teilnehmerzeile), Einheit kW, Inselbetrieb
  * v2: Platzhalter-IDs statt Anlagen-IDs
  */
 
@@ -55,20 +56,20 @@ $participants = [
     ['Block' => 'gen', 'Name' => 'PV 2', 'Icon' => 'pv', 'PowerVariable' => 10002, 'StatusMode' => 'age', 'LateAfter' => 120, 'FailAfter' => 600],
     ['Block' => 'con', 'Name' => 'Heizstab', 'Icon' => 'heat', 'PowerVariable' => 10005, 'InfoVariable' => 10006, 'StatusMode' => 'bool', 'StatusObject' => 10014, 'StatusInvert' => true],
     ['Block' => 'con', 'Name' => 'Shelly 3', 'Icon' => 'plug', 'PowerVariable' => 10004, 'StatusMode' => 'instance', 'StatusObject' => 10016],
-    ['Block' => 'hyb', 'Name' => 'Akku 1', 'Icon' => 'bat', 'HybridType' => 'bat', 'PowerVariable' => 10007, 'Invert' => true, 'SocVariable' => 10008, 'StatusMode' => 'bool', 'StatusObject' => 10013, 'StatusInvert' => true],
-    ['Block' => 'hyb', 'Name' => 'Akku 2', 'Icon' => 'bat', 'HybridType' => 'bat', 'PowerVariable' => 10009, 'Invert' => true, 'SocVariable' => 10010, 'StatusMode' => 'instance', 'StatusObject' => 10015],
-    ['Block' => 'hyb', 'Name' => 'Netz', 'Icon' => 'grid', 'HybridType' => 'grid', 'PowerVariable' => 10011, 'PowerVariable2' => 10012, 'StatusMode' => 'age', 'LateAfter' => 120, 'FailAfter' => 600]
+    ['Block' => 'hyb', 'Name' => 'Akku 1', 'Icon' => 'bat', 'PowerVariable' => 10007, 'Invert' => true, 'SocVariable' => 10008, 'StatusMode' => 'bool', 'StatusObject' => 10013, 'StatusInvert' => true],
+    ['Block' => 'hyb', 'Name' => 'Akku 2', 'Icon' => 'bat', 'PowerVariable' => 10009, 'Invert' => true, 'SocVariable' => 10010, 'StatusMode' => 'instance', 'StatusObject' => 10015]
 ];
 
 $m = new KachelEnergiefluss();
-$m->props = ['Participants' => json_encode($participants), 'HouseVariable' => 10003];
+$m->props = ['Participants' => json_encode($participants), 'HouseVariable' => 10003,
+    'GridVariable' => 10011, 'GridVariable2' => 10012, 'GridStatusMode' => 'age'];
 $m->Create();
 $m->ApplyChanges();
 $msg = json_decode(end($m->sent), true);
 
 check('Anzahl Erzeuger', count($msg['gen']), 2);
 check('Anzahl Verbraucher', count($msg['con']), 2);
-check('Anzahl Hybride', count($msg['hyb']), 3);
+check('Anzahl Speicher (Netz nicht in der Liste)', count($msg['hyb']), 2);
 check('PV 1 p (+ ins Gebäude)', $msg['gen'][0]['p'], 150.0);
 check('PV 1 kind', $msg['gen'][0]['kind'], 'src');
 check('PV 1 Ampel', $msg['gen'][0]['st'], 'ok');
@@ -80,7 +81,9 @@ check('Shelly 3 Instanz inaktiv', $msg['con'][1]['st'], 'fail');
 check('Akku 1 entlädt = + ins Gebäude', $msg['hyb'][0]['p'], 380.0);
 check('Akku 1 soc', $msg['hyb'][0]['soc'], ['txt' => '15 %', 'raw' => 15.0]);
 check('Akku 2 ruht', $msg['hyb'][1]['p'], 0.0);
-check('Netz kind', $msg['hyb'][2]['kind'], 'grid');
+check('Netz verbunden', $msg['grid']['island'], false);
+check('Netz Ampel', $msg['grid']['st'], 'ok');
+check('Platz Überschrift', $msg['ui']['top'], 28);
 check('Netz ausgeglichen', $msg['bld']['sub'], 'ausgeglichen');
 check('Gebäude Wert', $msg['bld']['txt'], '0,66 kW');
 check('Gebäude unsicher (PV überfällig, Shelly Ausfall)', $msg['bld']['c'], 'unsure');
@@ -93,8 +96,7 @@ $GLOBALS['IPS_INSTANCES'][10016] = 102;
 v(10011, 1250, '1,25 kW', $now - 5);
 $m->Refresh();
 $msg2 = json_decode(end($m->sent), true);
-check('Netzbezug p', $msg2['hyb'][2]['p'], 1250.0);
-check('Netzbezug Text', $msg2['hyb'][2]['txt'], '1,25 kW');
+check('Netzbezug p', $msg2['grid']['p'], 1250.0);
 check('Gebäude Bezug', $msg2['bld']['sub'], 'Bezug 1,25 kW');
 check('Gebäude rot', $msg2['bld']['c'], 'crit');
 
@@ -103,12 +105,35 @@ v(10011, 0, '0 W', $now - 5);
 v(10012, 800, '800 W', $now - 5);
 $m->Refresh();
 $msg3 = json_decode(end($m->sent), true);
-check('Einspeisung p', $msg3['hyb'][2]['p'], -800.0);
-check('Einspeisung Text (2. Variable)', $msg3['hyb'][2]['txt'], '800 W');
+check('Einspeisung p', $msg3['grid']['p'], -800.0);
+check('Einspeisung Text', $msg3['bld']['sub'], 'Einspeisung 800 W');
 check('Gebäude grün (Einspeiser)', $msg3['bld']['c'], 'good');
 $m->props['BuildingMode'] = 'eigen';
 $m->Refresh();
 check('Gebäude gelb (Eigenbedarf)', json_decode(end($m->sent), true)['bld']['c'], 'warn');
+
+// Einheit kW: 0.2 kW PV wird zu 200 W (Fluss über Schwelle), Netz in kW
+v(10001, 0.2, '0.2 kW', $now - 5);
+v(10011, 0.3, '0.3 kW', $now - 5);
+v(10012, 0, '0 kW', $now - 5);
+$participants[0]['Unit'] = 'kW';
+$m->props['Participants'] = json_encode($participants);
+$m->props['GridUnit'] = 'kW';
+$m->Refresh();
+$msg4 = json_decode(end($m->sent), true);
+check('kW-Variable in W', $msg4['gen'][0]['p'], 200.0);
+check('kW-Text unverändert', $msg4['gen'][0]['txt'], '0.2 kW');
+check('Netz kW -> Bezug 300 W', $msg4['bld']['sub'], 'Bezug 300 W');
+
+// Inselbetrieb: Netz n/a, Gebäude grün bei vollständigen Daten
+$m->props['GridConnected'] = false;
+$m->Refresh();
+$msg5 = json_decode(end($m->sent), true);
+check('Insel: grid.island', $msg5['grid']['island'], true);
+check('Insel: n/a', $msg5['bld']['sub'], 'n/a');
+check('Insel: Gebäude grün', $msg5['bld']['c'], 'good');
+$m->props['GridConnected'] = true;
+$m->props['GridUnit'] = 'W';
 
 // Initiale Anzeige enthält Skript
 $tile = $m->GetVisualizationTile();
