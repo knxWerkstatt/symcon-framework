@@ -2,8 +2,9 @@
 <!--
   KachelEnergiefluss - Darstellung (HTML-SDK)
   Hannes Hacker - KNX Werkstatt
-  Version: v4
-  Erstellt: 25.12.2026, 16:05
+  Version: v5
+  Erstellt: 25.12.2026, 16:10
+  v5: Gebäudekasten auch ohne Verbraucher linksbündig (Linien trafen bei Treppe nicht).
   v4: Gebäude = ein Kasten mit zwei Zeilen: kleines Haus + Hausverbrauch, darunter Strommast + Netzleistung.
       (v3 großes Haus verworfen.)
   v2: Netz als Basiskomponente im Gebäude (Inselbetrieb n/a); Bereichsüberschriften rechtsbündig; alle Zeilen gleich
@@ -52,7 +53,7 @@ body{box-sizing:border-box;padding:4px}
 .blk-hyb{grid-column:2/5;grid-row:3}
 .tfoot{grid-column:1/5;grid-row:4}
 .ef.nocon .blk-con{display:none}
-.ef.nocon .bld{grid-column:2/5;justify-self:center;width:min(100%,280px)}
+.ef.nocon .bld{grid-column:2/5;justify-self:start;width:min(100%,260px)}   /* linksbündig, damit Treppe und Sammelleitung treffen; ohne Verbraucher breiter */
 .blk h4{margin:0 0 -2px;text-align:var(--head-align);font-size:var(--fs-head);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 
 /* Zeile: Icon | Name (+ Status nur bei Abweichung) | Wert + Zusatz */
