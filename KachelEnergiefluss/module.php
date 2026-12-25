@@ -8,8 +8,9 @@ declare(strict_types=1);
  * Teilnehmer frei konfigurierbar (Liste im Instanzformular), keine IDs im Code. Das Modul schreibt nie.
  *
  * Hannes Hacker - KNX Werkstatt
- * Version: v2
- * Erstellt: 25.12.2026, 15:37
+ * Version: v3
+ * Erstellt: 25.12.2026, 16:35
+ * v3: Vorgabe Abstand Kachelüberschrift 50 px (28 px war zu knapp)
  * v2: Netz als Basiskomponente (eigene Einstellungen, Anzeige im Gebäude, Inselbetrieb = n/a), nicht mehr in der
  *     Teilnehmerliste; Einheit W/kW je Teilnehmer und für Netz; Platz für die Kachelüberschrift (ui.top).
  *
@@ -60,7 +61,7 @@ class KachelEnergiefluss extends IPSModule
         $this->RegisterPropertyFloat('RunThresholdW', 10);
         $this->RegisterPropertyString('LinesGen', 'bus');           // bus | stair
         $this->RegisterPropertyString('LinesHyb', 'bus');
-        $this->RegisterPropertyInteger('TitleSpace', 28);         // px oben frei für die Symcon-Kachelüberschrift
+        $this->RegisterPropertyInteger('TitleSpace', 50);         // px oben frei für die Symcon-Kachelüberschrift
 
         $this->RegisterTimer('AgeTimer', 0, 'KEF_Refresh($_IPS[\'TARGET\']);');
 

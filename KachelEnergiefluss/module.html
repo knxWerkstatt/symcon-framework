@@ -2,8 +2,9 @@
 <!--
   KachelEnergiefluss - Darstellung (HTML-SDK)
   Hannes Hacker - KNX Werkstatt
-  Version: v5
-  Erstellt: 25.12.2026, 16:10
+  Version: v6
+  Erstellt: 25.12.2026, 16:30
+  v6: Flusspfeil in der Zeile links vom Symbol (← Abgang zum Gebäude, → ins Gerät); keine Pfeile mehr auf den Leitungen.
   v5: Gebäudekasten auch ohne Verbraucher linksbündig (Linien trafen bei Treppe nicht).
   v4: Gebäude = ein Kasten mit zwei Zeilen: kleines Haus + Hausverbrauch, darunter Strommast + Netzleistung.
       (v3 großes Haus verworfen.)
@@ -57,7 +58,7 @@ body{box-sizing:border-box;padding:4px}
 .blk h4{margin:0 0 -2px;text-align:var(--head-align);font-size:var(--fs-head);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 
 /* Zeile: Icon | Name (+ Status nur bei Abweichung) | Wert + Zusatz */
-.row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;column-gap:10px;align-items:center;
+.row{display:grid;grid-template-columns:14px 24px minmax(0,1fr) auto;column-gap:8px;align-items:center;
   padding:7px 10px;border:var(--row-border);border-radius:var(--row-radius);background:var(--row-bg);min-height:var(--row-min-h);box-sizing:border-box;
   margin-left:calc(var(--k,0) * var(--step));transition:border-color .3s,margin .2s}
 .row svg.ic{width:24px;height:24px}
@@ -116,6 +117,11 @@ svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
 @keyframes dash{from{stroke-dashoffset:13}to{stroke-dashoffset:0}}
 /* Richtungspfeil: statisch, Farbe wie die Leitung */
 .arr{stroke:none}
+/* Flusspfeil in der Zeile: links vom Symbol, Richtung bezogen auf die Leitung links */
+.fa{width:100%;height:14px;display:block}
+.fa path{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.fa.g path{stroke:var(--good)} .fa.r path{stroke:var(--crit)}
+.row.late .fa{opacity:.45}
 .arr.g{fill:var(--good)} .arr.r{fill:var(--crit)}
 /* Zeile mit Fluss: Rand links und Icon in Flussfarbe */
 .row.fg{border-left:6px solid var(--good)} .row.fr{border-left:6px solid var(--crit)}
@@ -131,7 +137,7 @@ svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
 /* Schmal (Handy) */
 @container tile (max-width:420px){
   .tile{--g:26px;--step:18px}
-  .row{padding:6px 8px;column-gap:8px;grid-template-columns:22px minmax(0,1fr) auto}
+  .row{padding:6px 8px;column-gap:6px;grid-template-columns:12px 22px minmax(0,1fr) auto}
   .row svg.ic{width:22px;height:22px}
   .val{font-size:18px}
   .nm b{font-size:16px}
@@ -139,8 +145,8 @@ svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
   .ef{grid-template-columns:var(--g) 136px var(--g) minmax(0,1fr)}
   .bld{padding:5px 7px} .bl{grid-template-columns:24px minmax(0,1fr);column-gap:6px} .bl svg{width:24px;height:24px} .bl .lb{font-size:11px}
   /* Verbraucherspalte ist schmal: Wert unter den Namen statt daneben */
-  .blk-con .row{grid-template-columns:22px minmax(0,1fr)}
-  .blk-con .rv{grid-column:2;text-align:left;flex-direction:row;gap:8px;align-items:baseline}
+  .blk-con .row{grid-template-columns:12px 22px minmax(0,1fr)}
+  .blk-con .rv{grid-column:3;text-align:left;flex-direction:row;gap:8px;align-items:baseline}
   .blk-con .val{font-size:17px}
 }
 @media (prefers-reduced-motion:reduce){.tile *{animation:none!important;transition:none!important}}
@@ -227,7 +233,10 @@ function rowHtml(r) {
   const soc = r.soc && has(r.soc.raw)
     ? `<span class="socbar" title="Ladestand"><i style="width:${Math.max(0, Math.min(100, Number(r.soc.raw)))}%"></i></span>` : '';
   const inf = [r.inf, r.soc ? r.soc.txt : null].filter(has).map(esc).join(' · ');
-  return `<div class="row ${st}${fc}">${IC[r.icon] || IC.plug}
+  // Pfeil: p > 0 = aus dem Gerät ins Gebäude (nach links zur Leitung), p < 0 = ins Gerät (nach rechts)
+  const flows = st !== 'fail' && has(r.p) && Math.abs(r.p) > THR;
+  const fa = flows ? `<svg class="fa ${col([r])}" viewBox="0 0 14 14" aria-hidden="true"><path d="${r.p > 0 ? 'M12 7 H2 M6 3 L2 7 L6 11' : 'M2 7 H12 M8 3 L12 7 L8 11'}"/></svg>` : '<span></span>';
+  return `<div class="row ${st}${fc}">${fa}${IC[r.icon] || IC.plug}
     <div class="nm"><div class="n"><b>${esc(r.name || DASH)}</b>${st === 'none' ? '' : '<i class="sym"></i>'}</div><div class="stt">${esc(statusText(r))}</div></div>
     <div class="rv"><div class="val">${esc(has(r.txt) ? r.txt : DASH)}</div>${inf ? `<div class="inf">${inf}</div>` : ''}${soc}</div></div>`;
 }
@@ -310,7 +319,7 @@ function drawLines() {
   // Sammelleitung: Zeilen von fern nach nah, danach Anschluss (Polylinie) ins Gebäude.
   // Pfeile: auf jedem Stich (vor der Zeile) und am Gebäudeanschluss.
   function bus(rs, busX, entry, entryArrow) {
-    rs.forEach(r => out.push(seg([[r.l, r.cy], [busX, r.cy]], r.d.p || 0, r.d.st, 0.5, col([r.d]))));
+    rs.forEach(r => out.push(seg([[r.l, r.cy], [busX, r.cy]], r.d.p || 0, r.d.st, null, col([r.d]))));
     for (let i = 0; i < rs.length - 1; i++) {
       const part = rs.slice(0, i + 1).map(r => r.d);
       out.push(seg([[busX, rs[i].cy], [busX, rs[i + 1].cy]], sum(part), worst(part), null, col(part)));
@@ -322,14 +331,14 @@ function drawLines() {
   // Erzeuger (oben)
   const gen = rows('bGen');
   if (gen.length) {
-    if (LINES.gen !== 'stair') bus(gen, gutX, [[gutX, B.t - 8], [B.cx, B.t - 8], [B.cx, B.t]], 0.93);
-    else gen.forEach(r => out.push(seg([[r.l + 12, r.b], [r.l + 12, B.t]], (r.d.p || 0), r.d.st, 0.06, col([r.d]))));
+    if (LINES.gen !== 'stair') bus(gen, gutX, [[gutX, B.t - 8], [B.cx, B.t - 8], [B.cx, B.t]], null);
+    else gen.forEach(r => out.push(seg([[r.l + 12, r.b], [r.l + 12, B.t]], (r.d.p || 0), r.d.st, null, col([r.d]))));
   }
   // Hybride (unten): ferne Zeile zuerst
   const hyb = rows('bHyb').reverse();
   if (hyb.length) {
-    if (LINES.hyb !== 'stair') bus(hyb, gutX, [[gutX, B.b + 8], [B.cx, B.b + 8], [B.cx, B.b]], 0.93);
-    else hyb.forEach(r => out.push(seg([[r.l + 12, r.t], [r.l + 12, B.b]], (r.d.p || 0), r.d.st, 0.06, col([r.d]))));
+    if (LINES.hyb !== 'stair') bus(hyb, gutX, [[gutX, B.b + 8], [B.cx, B.b + 8], [B.cx, B.b]], null);
+    else hyb.forEach(r => out.push(seg([[r.l + 12, r.t], [r.l + 12, B.b]], (r.d.p || 0), r.d.st, null, col([r.d]))));
   }
   // Verbraucher (rechts): Leitung in der zweiten Rinne, Anschluss auf Höhe Gebäudemitte
   const con = rows('bCon');

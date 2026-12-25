@@ -83,7 +83,7 @@ check('Akku 1 soc', $msg['hyb'][0]['soc'], ['txt' => '15 %', 'raw' => 15.0]);
 check('Akku 2 ruht', $msg['hyb'][1]['p'], 0.0);
 check('Netz verbunden', $msg['grid']['island'], false);
 check('Netz Ampel', $msg['grid']['st'], 'ok');
-check('Platz Überschrift', $msg['ui']['top'], 28);
+check('Platz Überschrift', $msg['ui']['top'], 50);
 check('Netz ausgeglichen', $msg['bld']['sub'], 'ausgeglichen');
 check('Gebäude Wert', $msg['bld']['txt'], '0,66 kW');
 check('Gebäude unsicher (PV überfällig, Shelly Ausfall)', $msg['bld']['c'], 'unsure');

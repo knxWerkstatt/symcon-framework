@@ -2,12 +2,67 @@
     "elements": [
         {
             "type": "ExpansionPanel",
-            "caption": "Teilnehmer",
+            "caption": "Hilfe zu den Einstellungen",
+            "expanded": false,
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "LEISTUNG"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Variable: aktuelle Leistung des Teilnehmers. Vorzeichen wie in der Symcon-Energieverteilung: Erzeuger + = Erzeugung, Verbraucher + = Verbrauch, Speicher + = Laden."
+                },
+                {
+                    "type": "Label",
+                    "caption": "2. Variable: nur für Geräte, die zwei positive Werte statt einem Wert mit Vorzeichen liefern (z. B. Speicher „Laden“ und „Entladen“, Netz „Bezug“ und „Einspeisung“). Gerechnet wird 1. minus 2. Liefert das Gerät schon einen Wert mit Vorzeichen: leer lassen."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Einheit: in welcher Einheit die Variable liefert. Falsche Einheit (kW als W gelesen) führt zu grauen Linien, weil der Wert unter der Fluss-Schwelle liegt."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Invertieren: dreht das Vorzeichen, wenn das Gerät andersherum zählt. Das Häkchen aus der Symcon-Energieverteilung kann 1:1 übernommen werden."
+                },
+                {
+                    "type": "Label",
+                    "caption": "ANZEIGE"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Zusatzinfo: beliebige Variable, die klein unter dem Wert steht (z. B. Temperatur am Heizstab). Ladestand: nur bei Speichern, zeigt Prozent und Balken."
+                },
+                {
+                    "type": "Label",
+                    "caption": "AMPEL (zeigt, ob der Wert noch aktuell ist)"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Grün = Daten aktuell, Gelb = überfällig, Rot = Ausfall. Status und Uhrzeit des letzten Werts erscheinen nur, wenn nicht grün. Bei Gelb oder Rot wird die Gebäudefarbe grau („?“)."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Alter des Werts: gelb, wenn die Leistungsvariable länger als „gelb nach“ nicht aktualisiert wurde, rot nach „rot nach“. Passend für Geräte, die regelmäßig senden (Modbus, Polling). Für KNX, das nur bei Änderung sendet, Zeiten großzügig wählen oder keine Ampel."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Instanzstatus: rot, wenn die gewählte Instanz (z. B. Modbus-Gerät) nicht „aktiv“ ist."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Störmeldung: rot, wenn die gewählte Bool-Variable (z. B. Watchdog-Alarm) Störung meldet. Ohne Häkchen gilt true = ok, mit Häkchen true = Störung."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Teilnehmer (Erzeuger, Verbraucher, Speicher)",
             "expanded": true,
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Reihenfolge in der Liste = Reihenfolge in der Kachel. Das Netz wird nicht hier, sondern unter „Netz“ eingestellt. Vorzeichen wie Symcon-Energieverteilung: Erzeuger + = Erzeugung, Verbraucher + = Verbrauch, Speicher + = Laden. Invertieren dreht das um."
+                    "caption": "Ein Eintrag je Gerät. Reihenfolge in der Liste = Reihenfolge in der Kachel. Das Netz wird nicht hier, sondern unter „Netz“ eingestellt. Erklärung der Spalten unter „Hilfe zu den Einstellungen“."
                 },
                 {
                     "type": "List",
@@ -44,7 +99,7 @@
                         {
                             "name": "Name",
                             "caption": "Name",
-                            "width": "160px",
+                            "width": "150px",
                             "add": "",
                             "edit": {
                                 "type": "ValidationTextBox"
@@ -95,8 +150,8 @@
                         },
                         {
                             "name": "PowerVariable",
-                            "caption": "Leistung",
-                            "width": "200px",
+                            "caption": "Leistung: Variable",
+                            "width": "190px",
                             "add": 0,
                             "edit": {
                                 "type": "SelectVariable",
@@ -108,8 +163,8 @@
                         },
                         {
                             "name": "PowerVariable2",
-                            "caption": "2. Leistung (Speicher: Entladen)",
-                            "width": "200px",
+                            "caption": "Leistung: 2. Variable (optional, wird abgezogen)",
+                            "width": "190px",
                             "add": 0,
                             "edit": {
                                 "type": "SelectVariable",
@@ -121,8 +176,8 @@
                         },
                         {
                             "name": "Unit",
-                            "caption": "Einheit",
-                            "width": "80px",
+                            "caption": "Leistung: Einheit",
+                            "width": "90px",
                             "add": "W",
                             "edit": {
                                 "type": "Select",
@@ -140,8 +195,8 @@
                         },
                         {
                             "name": "Invert",
-                            "caption": "Invertieren",
-                            "width": "90px",
+                            "caption": "Leistung: invertieren",
+                            "width": "100px",
                             "add": false,
                             "edit": {
                                 "type": "CheckBox"
@@ -149,8 +204,8 @@
                         },
                         {
                             "name": "InfoVariable",
-                            "caption": "Zusatzinfo",
-                            "width": "180px",
+                            "caption": "Anzeige: Zusatzinfo",
+                            "width": "170px",
                             "add": 0,
                             "edit": {
                                 "type": "SelectVariable"
@@ -158,8 +213,8 @@
                         },
                         {
                             "name": "SocVariable",
-                            "caption": "Ladestand %",
-                            "width": "160px",
+                            "caption": "Anzeige: Ladestand % (Speicher)",
+                            "width": "170px",
                             "add": 0,
                             "edit": {
                                 "type": "SelectVariable",
@@ -171,18 +226,18 @@
                         },
                         {
                             "name": "StatusMode",
-                            "caption": "Ampel",
-                            "width": "140px",
+                            "caption": "Ampel: Grundlage",
+                            "width": "150px",
                             "add": "none",
                             "edit": {
                                 "type": "Select",
                                 "options": [
                                     {
-                                        "caption": "keine",
+                                        "caption": "keine Ampel",
                                         "value": "none"
                                     },
                                     {
-                                        "caption": "Alter",
+                                        "caption": "Alter des Werts",
                                         "value": "age"
                                     },
                                     {
@@ -190,7 +245,7 @@
                                         "value": "instance"
                                     },
                                     {
-                                        "caption": "Variable (true = ok)",
+                                        "caption": "Störmeldung (Variable)",
                                         "value": "bool"
                                     }
                                 ]
@@ -198,8 +253,8 @@
                         },
                         {
                             "name": "LateAfter",
-                            "caption": "überfällig nach s",
-                            "width": "110px",
+                            "caption": "Ampel Alter: gelb, wenn älter als (s)",
+                            "width": "120px",
                             "add": 120,
                             "edit": {
                                 "type": "NumberSpinner",
@@ -208,8 +263,8 @@
                         },
                         {
                             "name": "FailAfter",
-                            "caption": "Ausfall nach s",
-                            "width": "110px",
+                            "caption": "Ampel Alter: rot, wenn älter als (s)",
+                            "width": "120px",
                             "add": 600,
                             "edit": {
                                 "type": "NumberSpinner",
@@ -218,8 +273,8 @@
                         },
                         {
                             "name": "StatusObject",
-                            "caption": "Ampel-Objekt (Instanz/Variable)",
-                            "width": "200px",
+                            "caption": "Ampel Instanz/Störmeldung: Objekt",
+                            "width": "190px",
                             "add": 0,
                             "edit": {
                                 "type": "SelectObject"
@@ -227,8 +282,8 @@
                         },
                         {
                             "name": "StatusInvert",
-                            "caption": "Ampel invertieren",
-                            "width": "110px",
+                            "caption": "Ampel Störmeldung: true = Störung",
+                            "width": "120px",
                             "add": false,
                             "edit": {
                                 "type": "CheckBox"
@@ -246,92 +301,123 @@
                 {
                     "type": "CheckBox",
                     "name": "GridConnected",
-                    "caption": "Netzanschluss vorhanden (aus = Inselbetrieb, Anzeige n/a)"
+                    "caption": "Netzanschluss vorhanden (aus = Inselbetrieb, Kachel zeigt n/a)"
                 },
                 {
-                    "type": "SelectVariable",
-                    "name": "GridVariable",
-                    "caption": "Leistung (+ = Bezug)",
-                    "validVariableTypes": [
-                        1,
-                        2
-                    ]
+                    "type": "Label",
+                    "caption": "LEISTUNG"
                 },
                 {
-                    "type": "SelectVariable",
-                    "name": "GridVariable2",
-                    "caption": "2. Leistung (Überschuss/Einspeisung, wird abgezogen; optional)",
-                    "validVariableTypes": [
-                        1,
-                        2
-                    ]
-                },
-                {
-                    "type": "Select",
-                    "name": "GridUnit",
-                    "caption": "Einheit",
-                    "options": [
+                    "type": "RowLayout",
+                    "items": [
                         {
-                            "caption": "W",
-                            "value": "W"
+                            "type": "SelectVariable",
+                            "name": "GridVariable",
+                            "caption": "Variable (+ = Bezug, - = Einspeisung)",
+                            "validVariableTypes": [
+                                1,
+                                2
+                            ]
                         },
                         {
-                            "caption": "kW",
-                            "value": "kW"
+                            "type": "SelectVariable",
+                            "name": "GridVariable2",
+                            "caption": "2. Variable (nur bei getrenntem Bezug/Einspeisung)",
+                            "validVariableTypes": [
+                                1,
+                                2
+                            ]
+                        },
+                        {
+                            "type": "Select",
+                            "name": "GridUnit",
+                            "caption": "Einheit",
+                            "options": [
+                                {
+                                    "caption": "W",
+                                    "value": "W"
+                                },
+                                {
+                                    "caption": "kW",
+                                    "value": "kW"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "CheckBox",
+                            "name": "GridInvert",
+                            "caption": "invertieren"
                         }
                     ]
                 },
                 {
-                    "type": "CheckBox",
-                    "name": "GridInvert",
-                    "caption": "Invertieren"
+                    "type": "Label",
+                    "caption": "Liefert der Zähler einen Wert mit Vorzeichen, bleibt die 2. Variable leer. Liefert er Bezug und Einspeisung getrennt (beide positiv): Bezug als Variable, Einspeisung als 2. Variable."
                 },
                 {
-                    "type": "Select",
-                    "name": "GridStatusMode",
-                    "caption": "Ampel",
-                    "options": [
+                    "type": "Label",
+                    "caption": "AMPEL (ist der Netzwert noch aktuell?)"
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
                         {
-                            "caption": "keine",
-                            "value": "none"
+                            "type": "Select",
+                            "name": "GridStatusMode",
+                            "caption": "Grundlage",
+                            "options": [
+                                {
+                                    "caption": "keine Ampel",
+                                    "value": "none"
+                                },
+                                {
+                                    "caption": "Alter des Werts",
+                                    "value": "age"
+                                },
+                                {
+                                    "caption": "Instanzstatus",
+                                    "value": "instance"
+                                },
+                                {
+                                    "caption": "Störmeldung (Variable)",
+                                    "value": "bool"
+                                }
+                            ]
                         },
                         {
-                            "caption": "Alter",
-                            "value": "age"
+                            "type": "NumberSpinner",
+                            "name": "GridLateAfter",
+                            "caption": "Alter: gelb nach",
+                            "minimum": 1,
+                            "suffix": " s"
                         },
                         {
-                            "caption": "Instanzstatus",
-                            "value": "instance"
-                        },
-                        {
-                            "caption": "Variable (true = ok)",
-                            "value": "bool"
+                            "type": "NumberSpinner",
+                            "name": "GridFailAfter",
+                            "caption": "Alter: rot nach",
+                            "minimum": 1,
+                            "suffix": " s"
                         }
                     ]
                 },
                 {
-                    "type": "NumberSpinner",
-                    "name": "GridLateAfter",
-                    "caption": "überfällig nach",
-                    "minimum": 1,
-                    "suffix": " s"
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "SelectObject",
+                            "name": "GridStatusObject",
+                            "caption": "Instanz bzw. Störmeldungs-Variable"
+                        },
+                        {
+                            "type": "CheckBox",
+                            "name": "GridStatusInvert",
+                            "caption": "Störmeldung: true = Störung"
+                        }
+                    ]
                 },
                 {
-                    "type": "NumberSpinner",
-                    "name": "GridFailAfter",
-                    "caption": "Ausfall nach",
-                    "minimum": 1,
-                    "suffix": " s"
-                },
-                {
-                    "type": "SelectObject",
-                    "name": "GridStatusObject",
-                    "caption": "Ampel-Objekt (Instanz/Variable)"
-                },
-                {
-                    "type": "CheckBox",
-                    "name": "GridStatusInvert",
-                    "caption": "Ampel invertieren"
+                    "type": "Label",
+                    "caption": "Alter: Zeit seit der letzten Aktualisierung der Leistungsvariable. Instanzstatus: rot, wenn die Instanz nicht aktiv ist. Störmeldung: Bool-Variable, z. B. Watchdog-Alarm. Felder, die zur gewählten Grundlage nicht passen, werden ignoriert."
                 }
             ]
         },
@@ -343,7 +429,7 @@
                 {
                     "type": "SelectVariable",
                     "name": "HouseVariable",
-                    "caption": "Hausverbrauch W",
+                    "caption": "Hausverbrauch (Variable)",
                     "validVariableTypes": [
                         1,
                         2
@@ -352,7 +438,7 @@
                 {
                     "type": "Select",
                     "name": "BuildingMode",
-                    "caption": "Gebäudefarbe",
+                    "caption": "Hausfarbe",
                     "options": [
                         {
                             "caption": "Einspeiser (Einspeisung grün, ausgeglichen gelb, Bezug rot)",
@@ -367,10 +453,14 @@
                 {
                     "type": "NumberSpinner",
                     "name": "BalancedThresholdW",
-                    "caption": "Netz gilt als ausgeglichen bis",
+                    "caption": "Netz gilt als ausgeglichen bis ±",
                     "digits": 0,
                     "minimum": 0,
                     "suffix": " W"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Die Hausfarbe bewertet den Netzzustand. Einspeiser: Ziel ist möglichst viel Einspeisung. Eigenbedarf: Ziel ist Netz nahe 0 (Speicher deckt den Bedarf). Grau mit „?“, solange ein Teilnehmer gelb oder rot ist. Im Inselbetrieb grün, wenn alle Daten aktuell sind."
                 }
             ]
         },
@@ -382,15 +472,15 @@
                 {
                     "type": "NumberSpinner",
                     "name": "TitleSpace",
-                    "caption": "Platz oben für die Kachelüberschrift",
+                    "caption": "Abstand oben für die Kachelüberschrift",
                     "minimum": 0,
-                    "maximum": 80,
+                    "maximum": 120,
                     "suffix": " px"
                 },
                 {
                     "type": "NumberSpinner",
                     "name": "RunThresholdW",
-                    "caption": "Schwelle für Fluss und Richtung",
+                    "caption": "Fluss erst anzeigen ab",
                     "digits": 0,
                     "minimum": 0,
                     "suffix": " W"
@@ -424,6 +514,10 @@
                             "value": "stair"
                         }
                     ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Abstand oben: Symcon blendet den Kachelnamen über dem Inhalt ein. Etwa 50 px, wenn der Name angezeigt wird, 0 px, wenn er ausgeblendet ist. Fluss ab: kleinere Leistungen gelten als Stillstand (graue Linie, kein Pfeil)."
                 }
             ]
         }
