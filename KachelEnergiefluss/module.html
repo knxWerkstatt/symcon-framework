@@ -2,9 +2,10 @@
 <!--
   KachelEnergiefluss - Darstellung (HTML-SDK)
   Hannes Hacker - KNX Werkstatt
-  Version: v3
-  Erstellt: 25.12.2026, 15:58
-  v3: Gebäude als großes Haus: Hausverbrauch im Haussymbol, Netzleistung als Sockel darunter; Gebäudespalte breiter.
+  Version: v4
+  Erstellt: 25.12.2026, 16:05
+  v4: Gebäude = ein Kasten mit zwei Zeilen: kleines Haus + Hausverbrauch, darunter Strommast + Netzleistung.
+      (v3 großes Haus verworfen.)
   v2: Netz als Basiskomponente im Gebäude (Inselbetrieb n/a); Bereichsüberschriften rechtsbündig; alle Zeilen gleich
       hoch; Zeilen und Gebäude ohne Hintergrund; Platz oben für die Symcon-Kachelüberschrift (ui.top);
       Skin-Variablen (siehe .tile) als Vorbereitung für Skins in v2.0; Statuszeit als "letzter Wert" statt "Stand".
@@ -33,7 +34,7 @@ body{box-sizing:border-box;padding:4px}
   --row-radius:10px;
   --row-min-h:62px;              /* gleiche Höhe für alle Zeilen, auch ohne Ladestand */
   --head-align:right;            /* Bereichsüberschriften */
-  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;--fs-bld:26px;
+  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;--fs-bld:22px;--fs-net:15px;
   --muted:color-mix(in srgb,currentColor 60%,transparent);
   --line:color-mix(in srgb,currentColor 16%,transparent);
   --pipe:color-mix(in srgb,currentColor 20%,transparent);
@@ -42,7 +43,7 @@ body{box-sizing:border-box;padding:4px}
   --step:22px;       /* Einrückung je Zeile bei Treppe */
   container:tile / inline-size;font-size:14px}
 .ef{position:relative;display:grid;
-  grid-template-columns:var(--g) clamp(140px,32%,240px) var(--g) minmax(0,1fr);
+  grid-template-columns:var(--g) clamp(150px,30%,230px) var(--g) minmax(0,1fr);
   grid-template-rows:auto auto auto auto;row-gap:16px}
 .blk{display:flex;flex-direction:column;gap:6px;min-width:0;position:relative;z-index:1}
 .blk-gen{grid-column:2/5;grid-row:1}
@@ -51,7 +52,7 @@ body{box-sizing:border-box;padding:4px}
 .blk-hyb{grid-column:2/5;grid-row:3}
 .tfoot{grid-column:1/5;grid-row:4}
 .ef.nocon .blk-con{display:none}
-.ef.nocon .bld{grid-column:2/5;justify-self:center;width:min(100%,260px)}
+.ef.nocon .bld{grid-column:2/5;justify-self:center;width:min(100%,280px)}
 .blk h4{margin:0 0 -2px;text-align:var(--head-align);font-size:var(--fs-head);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 
 /* Zeile: Icon | Name (+ Status nur bei Abweichung) | Wert + Zusatz */
@@ -82,22 +83,21 @@ body{box-sizing:border-box;padding:4px}
 .socbar{width:56px;height:5px;border-radius:3px;background:var(--pipe);overflow:hidden}
 .socbar i{display:block;height:100%;background:var(--muted)}
 
-/* Gebäude: großes Haus mit Hausverbrauch, darunter Netz als Sockel; Farbe nach Einstellung */
-.bld{display:flex;flex-direction:column;align-items:stretch;gap:6px;background:var(--bld-bg);text-align:center;position:relative;z-index:1}
-.hs{position:relative;width:100%;aspect-ratio:100/66}
-.hs svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.bld .house{fill:color-mix(in srgb,var(--hc,var(--muted)) 16%,transparent);stroke:var(--hc,var(--muted));stroke-width:2.2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+/* Gebäude: ein Kasten, zwei Zeilen (Haus + Hausverbrauch, Strommast + Netz); Hausfarbe nach Einstellung */
+.bld{display:flex;flex-direction:column;align-items:stretch;padding:8px 10px;border:var(--row-border);
+  border-radius:calc(var(--row-radius) + 2px);background:var(--bld-bg);position:relative;z-index:1;box-sizing:border-box}
+.bl{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:10px;align-items:center;padding:6px 0}
+.bl + .bl{border-top:1px solid var(--line)}
+.bl svg{width:34px;height:34px}
+.bl .lb{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);line-height:1.2}
+.bld .house{fill:color-mix(in srgb,var(--hc,var(--muted)) 22%,transparent);stroke:var(--hc,var(--muted));stroke-width:2.2;stroke-linejoin:round}
 .bld.good{--hc:var(--good)} .bld.warn{--hc:var(--warn)} .bld.crit{--hc:var(--crit)} .bld.unsure{--hc:var(--muted)}
-.bld .q{display:none;position:absolute;left:0;right:0;top:10%;font-size:var(--fs-name);font-weight:700;color:var(--muted)}
-.bld.unsure .q{display:block}
-.bld .bt{position:absolute;left:6%;right:6%;top:38%;bottom:3%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.bld .q{display:none;font-size:20px;font-weight:700;fill:currentColor}
+.bld.unsure .q{display:inline} .bld.unsure .door{display:none}
 .bld.unsure .gv{opacity:.55}
-.bld .gl{font-size:12px;color:var(--muted);line-height:1.2}
-.bld .gv{font-size:var(--fs-bld);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
-.net{padding:6px 6px;border:var(--row-border);border-radius:var(--row-radius);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:2px}
-.net .nh{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
-.net .nh svg{width:18px;height:18px}
-.net .nv{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
+.bld .gv{font-size:var(--fs-bld);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+.net svg{color:var(--muted)}
+.net .nv{font-size:var(--fs-net);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--muted)}
 .net.in .nv{color:var(--crit)} .net.out .nv{color:var(--good)}
 .net .nst{font-size:11px}
 .net.ok .nst,.net.none .nst{display:none}
@@ -134,8 +134,9 @@ svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
   .row svg.ic{width:22px;height:22px}
   .val{font-size:18px}
   .nm b{font-size:16px}
-  .tile{--fs-bld:21px}
-  .ef{grid-template-columns:var(--g) 128px var(--g) minmax(0,1fr)}
+  .ef{--fs-bld:17px;--fs-net:12.5px}
+  .ef{grid-template-columns:var(--g) 136px var(--g) minmax(0,1fr)}
+  .bld{padding:5px 7px} .bl{grid-template-columns:24px minmax(0,1fr);column-gap:6px} .bl svg{width:24px;height:24px} .bl .lb{font-size:11px}
   /* Verbraucherspalte ist schmal: Wert unter den Namen statt daneben */
   .blk-con .row{grid-template-columns:22px minmax(0,1fr)}
   .blk-con .rv{grid-column:2;text-align:left;flex-direction:row;gap:8px;align-items:baseline}
@@ -150,18 +151,13 @@ svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
       <svg class="lines" id="lines" aria-hidden="true"></svg>
       <div class="blk blk-gen" id="bGen"></div>
       <div class="bld" id="bld">
-        <div class="hs" id="hs">
-          <svg viewBox="0 0 100 66" preserveAspectRatio="none" aria-hidden="true"><path class="house" d="M1 26 L50 2 L99 26 V65 H1 Z"/></svg>
-          <div class="q">?</div>
-          <div class="bt">
-            <div class="gl">Hausverbrauch</div>
-            <div class="gv" id="gv">–</div>
-          </div>
+        <div class="bl" id="hs">
+          <svg viewBox="0 0 54 54" aria-hidden="true"><path class="house" d="M6 26 L27 7 L48 26 V48 H6 Z"/><rect class="door" x="22" y="33" width="10" height="15" rx="1" fill="var(--hc,var(--muted))"/><text class="q" x="27" y="44" text-anchor="middle">?</text></svg>
+          <div><div class="lb">Hausverbrauch</div><div class="gv" id="gv">–</div></div>
         </div>
-        <div class="net none" id="net">
-          <div class="nh" id="nh"></div>
-          <div class="nv" id="nv">–</div>
-          <div class="nst" id="nst"></div>
+        <div class="bl net none" id="net">
+          <span id="ng"></span>
+          <div><div class="lb" id="nh"></div><div class="nv" id="nv">–</div><div class="nst" id="nst"></div></div>
         </div>
       </div>
       <div class="blk blk-con" id="bCon"></div>
@@ -258,9 +254,10 @@ function render(m) {
   const g = m.grid || { island: true, st: 'none' };
   const gst = ['ok', 'late', 'fail'].includes(g.st) ? g.st : 'none';
   const dir = g.island || g.p === null || g.p === undefined ? '' : g.p > THR ? 'in' : g.p < -THR ? 'out' : '';
-  $('net').className = 'net ' + gst + (dir ? ' ' + dir : '');
-  $('nh').innerHTML = IC.grid + '<span>Netz</span><i class="sym"></i>';
-  $('nv').textContent = (dir === 'in' ? '↓ ' : dir === 'out' ? '↑ ' : '') + (has(b.sub) ? b.sub : DASH) + (g.island ? ' · Inselbetrieb' : '');
+  $('net').className = 'bl net ' + gst + (dir ? ' ' + dir : '');
+  $('ng').innerHTML = IC.grid;
+  $('nh').innerHTML = '<span>Netz</span><i class="sym"></i>';
+  $('nv').textContent = (dir === 'in' ? '↓\u00a0' : dir === 'out' ? '↑\u00a0' : '') + (has(b.sub) ? b.sub : DASH) + (g.island ? ' · Inselbetrieb' : '');
   $('nst').textContent = statusText(g);
   // Fußzeile
   const all = [...m.gen, ...m.con, ...m.hyb, ...(m.grid && !m.grid.island ? [{ ...m.grid, name: 'Netz' }] : [])];
@@ -336,7 +333,7 @@ function drawLines() {
   // Verbraucher (rechts): Leitung in der zweiten Rinne, Anschluss auf Höhe Gebäudemitte
   const con = rows('bCon');
   if (con.length) {
-    const cx = B.r + g / 2, H = R($('hs')), cy = H.t + (H.b - H.t) * 0.7;   // Mitte Hauskörper
+    const cx = B.r + g / 2, H = R($('hs')), cy = H.cy;   // Höhe Hauszeile
     const up = con.filter(r => r.cy <= cy), dn = con.filter(r => r.cy > cy).reverse();
     if (up.length) bus(up, cx, [[cx, cy]]);
     if (dn.length) bus(dn, cx, [[cx, cy]]);
