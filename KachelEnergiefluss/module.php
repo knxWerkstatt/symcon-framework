@@ -8,8 +8,9 @@ declare(strict_types=1);
  * Teilnehmer frei konfigurierbar (Liste im Instanzformular), keine IDs im Code. Das Modul schreibt nie.
  *
  * Hannes Hacker - KNX Werkstatt
- * Version: v3
- * Erstellt: 25.12.2026, 16:35
+ * Version: v4
+ * Erstellt: 25.12.2026, 18:28
+ * v4: Dezimalkomma: reine Zahl+Einheit-Texte aus GetValueFormatted mit Punkt werden auf Komma umgestellt
  * v3: Vorgabe Abstand Kachelüberschrift 50 px (28 px war zu knapp)
  * v2: Netz als Basiskomponente (eigene Einstellungen, Anzeige im Gebäude, Inselbetrieb = n/a), nicht mehr in der
  *     Teilnehmerliste; Einheit W/kW je Teilnehmer und für Netz; Platz für die Kachelüberschrift (ui.top).
@@ -17,7 +18,7 @@ declare(strict_types=1);
  * Grundlage: energiefluss_mockup_v3.html, energiefluss_nachrichtenvertrag_v3.md, energiefluss_variablenliste_v4.md
  * - Vorzeichen: Konvention wie Symcon-Energieverteilung (Invert-Häkchen 1:1 übertragbar), das Modul
  *   normiert auf "+ = ins Gebäude".
- * - Anzeigetexte 1:1 per GetValueFormatted; das Modul formatiert nur den Netzzustand am Gebäude.
+ * - Anzeigetexte per GetValueFormatted (nur Dezimalpunkt → Komma bei reinen Zahlentexten); das Modul formatiert nur den Netzzustand am Gebäude.
  * - Ampel (ok / late / fail / none) wird nur hier bestimmt.
  * - Fehlende Werte werden als null geschickt, die Kachel zeigt "–".
  */
@@ -412,7 +413,16 @@ class KachelEnergiefluss extends IPSModule
 
     private function ReadFormatted(int $variableID): ?string
     {
-        return $this->VariableID($variableID) ? GetValueFormatted($variableID) : null;
+        return $this->VariableID($variableID) ? self::DecimalComma(GetValueFormatted($variableID)) : null;
+    }
+
+    /**
+     * Europäische Schreibweise: "0.65 kW" → "0,65 kW". Nur wenn der Text genau eine Zahl mit Einheit ist,
+     * damit Datumsangaben oder Versionsnummern ("25.12.2026", "1.2.3") unverändert bleiben.
+     */
+    public static function DecimalComma(string $text): string
+    {
+        return preg_replace('/^(\s*[-+]?\d+)\.(\d+)(\s*[^\d.,]*)$/u', '$1,$2$3', $text) ?? $text;
     }
 
     private function ReadUpdated(int $variableID): ?int

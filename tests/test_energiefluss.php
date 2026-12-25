@@ -6,8 +6,9 @@ declare(strict_types=1);
  * Test KachelEnergiefluss: Nachricht für eine Beispielanlage (Platzhalter-IDs, keine Kundendaten)
  * Aufruf: php tests/test_energiefluss.php [ausgabe.json]
  * Hannes Hacker - KNX Werkstatt
- * Version: v3
- * Erstellt: 25.12.2026, 15:37
+ * Version: v4
+ * Erstellt: 25.12.2026, 18:28
+ * v4: Prüfungen Dezimalkomma
  * v3: Netz als Basiskomponente (Eigenschaften statt Teilnehmerzeile), Einheit kW, Inselbetrieb
  * v2: Platzhalter-IDs statt Anlagen-IDs
  */
@@ -122,7 +123,12 @@ $m->props['GridUnit'] = 'kW';
 $m->Refresh();
 $msg4 = json_decode(end($m->sent), true);
 check('kW-Variable in W', $msg4['gen'][0]['p'], 200.0);
-check('kW-Text unverändert', $msg4['gen'][0]['txt'], '0.2 kW');
+check('kW-Text mit Komma', $msg4['gen'][0]['txt'], '0,2 kW');
+check('Komma: Datum bleibt', KachelEnergiefluss::DecimalComma('25.12.2026'), '25.12.2026');
+check('Komma: Version bleibt', KachelEnergiefluss::DecimalComma('1.2.3'), '1.2.3');
+check('Komma: negativ', KachelEnergiefluss::DecimalComma('-0.38 kW'), '-0,38 kW');
+check('Komma: Grad', KachelEnergiefluss::DecimalComma('35.7 °C'), '35,7 °C');
+check('Komma: Prozent', KachelEnergiefluss::DecimalComma('8 %'), '8 %');
 check('Netz kW -> Bezug 300 W', $msg4['bld']['sub'], 'Bezug 300 W');
 
 // Inselbetrieb: Netz n/a, Gebäude grün bei vollständigen Daten
