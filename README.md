@@ -7,6 +7,7 @@ Wiederverwendbare Bausteine für IP-Symcon (KNX Werkstatt). Installation über M
 | Modul | Zweck | Stand |
 |---|---|---|
 | KachelEnergiefluss | HTML-Kachel Energiefluss: Erzeuger oben, Gebäude links, Verbraucher rechts, Speicher/Netz unten; Ampel je Quelle | v1 |
+| ModBusCollector | EMS-Collector als ModBus-Geräte-Device (Kind des ModBus-Gateways): lesen, prüfen, PHP-Formel, Qualität je Register, Geräte-Status (mandatory) | Gerüst |
 
 Konzept, Nachrichtenvertrag und anlagenbezogene Variablenlisten liegen nicht im Repo, sondern im Konzeptordner (`05_Entwicklung\Symcon\framework\Kachel_Energiefluss`).
 

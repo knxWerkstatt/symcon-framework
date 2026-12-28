@@ -1,0 +1,97 @@
+{
+    "elements": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "Verbindung",
+            "items": [
+                { "type": "Label", "caption": "Parent: ModBus Gateway (wird automatisch verbunden)" },
+                { "type": "NumberSpinner", "name": "PollInterval", "caption": "Poll-Intervall (ms)", "minimum": 200 },
+                { "type": "Select", "name": "ByteOrder", "caption": "Byte-Reihenfolge", "options": [
+                    { "caption": "Big-Endian", "value": "big" },
+                    { "caption": "Little-Endian", "value": "little" }
+                ] },
+                { "type": "Select", "name": "WordOrder", "caption": "Wort-Reihenfolge (32-bit)", "options": [
+                    { "caption": "hi-lo", "value": "hilo" },
+                    { "caption": "lo-hi", "value": "lohi" }
+                ] }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Quellenueberwachung",
+            "items": [
+                { "type": "NumberSpinner", "name": "WarnSeconds", "caption": "Warnung ab (s)" },
+                { "type": "NumberSpinner", "name": "ErrorSeconds", "caption": "Fehler ab (s)" },
+                { "type": "CheckBox", "name": "ReconnectEnable", "caption": "Reconnect bei Dauerfehler (V2)" },
+                { "type": "Select", "name": "LogLevel", "caption": "Log-Level", "options": [
+                    { "caption": "Aus", "value": 0 },
+                    { "caption": "Fehler", "value": 1 },
+                    { "caption": "Info", "value": 2 },
+                    { "caption": "Debug", "value": 3 }
+                ] }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Register / Werte",
+            "items": [
+                {
+                    "type": "List",
+                    "name": "Registers",
+                    "caption": "Register",
+                    "add": true,
+                    "delete": true,
+                    "rowCount": 6,
+                    "columns": [
+                        { "name": "Name", "caption": "Name", "width": "120px", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "name": "InputType", "caption": "Typ", "width": "120px", "add": "modbus", "edit": { "type": "Select", "options": [
+                            { "caption": "modbus", "value": "modbus" },
+                            { "caption": "ips_variable", "value": "ips_variable" }
+                        ] } },
+                        { "name": "Address", "caption": "Adresse", "width": "90px", "add": 0, "edit": { "type": "NumberSpinner" } },
+                        { "name": "FC", "caption": "FC", "width": "60px", "add": 3, "edit": { "type": "NumberSpinner" } },
+                        { "name": "Quantity", "caption": "Anz.", "width": "60px", "add": 1, "edit": { "type": "NumberSpinner" } },
+                        { "name": "DataType", "caption": "Datentyp", "width": "110px", "add": "UINT16", "edit": { "type": "Select", "options": [
+                            { "caption": "UINT16", "value": "UINT16" },
+                            { "caption": "INT16", "value": "INT16" },
+                            { "caption": "UINT32", "value": "UINT32" },
+                            { "caption": "INT32", "value": "INT32" },
+                            { "caption": "FLOAT32", "value": "FLOAT32" }
+                        ] } },
+                        { "name": "Mandatory", "caption": "Pflicht", "width": "70px", "add": true, "edit": { "type": "CheckBox" } },
+                        { "name": "PruefRegel", "caption": "Pruefung", "width": "130px", "add": "aus", "edit": { "type": "Select", "options": [
+                            { "caption": "aus", "value": "aus" },
+                            { "caption": "bereich", "value": "bereich" },
+                            { "caption": "wertemenge", "value": "wertemenge" },
+                            { "caption": "php_bedingung", "value": "php_bedingung" }
+                        ] } },
+                        { "name": "PruefParam", "caption": "Pruef-Parameter", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "name": "PruefSeverity", "caption": "Verletzung", "width": "100px", "add": "Warnung", "edit": { "type": "Select", "options": [
+                            { "caption": "Warnung", "value": "Warnung" },
+                            { "caption": "Fehler", "value": "Fehler" }
+                        ] } },
+                        { "name": "Formel", "caption": "Formel (PHP, $v)", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "name": "Zieltyp", "caption": "Zieltyp", "width": "80px", "add": "float", "edit": { "type": "Select", "options": [
+                            { "caption": "float", "value": "float" },
+                            { "caption": "int", "value": "int" }
+                        ] } }
+                    ]
+                }
+            ]
+        }
+    ],
+    "actions": [
+        { "type": "Button", "caption": "Werte jetzt lesen", "onClick": "MBC_TestRead($id);" },
+        { "type": "Button", "caption": "Config exportieren (JSON)", "onClick": "MBC_ExportConfig($id);" },
+        {
+            "type": "RowLayout",
+            "items": [
+                { "type": "ValidationTextBox", "name": "ImportJson", "caption": "Import JSON", "width": "420px" },
+                { "type": "Button", "caption": "Config importieren", "onClick": "MBC_ImportConfig($id, $ImportJson);" }
+            ]
+        },
+        { "type": "Label", "caption": "Letztes Testergebnis:" },
+        { "type": "Label", "name": "TestResult", "caption": "-" }
+    ],
+    "status": []
+}

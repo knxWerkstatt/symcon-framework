@@ -1,0 +1,15 @@
+{
+    "id": "{663B124C-E694-47B1-A0FA-8262952A7D05}",
+    "name": "ModBus Collector",
+    "type": 3,
+    "vendor": "KNX Werkstatt",
+    "aliases": [
+        "ModBus Collector",
+        "EMS Collector"
+    ],
+    "parentRequirements": ["{E310B701-4AE7-458E-B618-EC13A1A6F6A8}"],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "MBC",
+    "url": "https://github.com/knxWerkstatt/symcon-framework"
+}
