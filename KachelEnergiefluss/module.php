@@ -8,8 +8,9 @@ declare(strict_types=1);
  * Teilnehmer frei konfigurierbar (Liste im Instanzformular), keine IDs im Code. Das Modul schreibt nie.
  *
  * Hannes Hacker - KNX Werkstatt
- * Version: v4
- * Erstellt: 25.12.2026, 18:28
+ * Version: v5
+ * Erstellt: 29.12.2026, 09:29
+ * v5: ab Symcon 9.1 Visualisierungstyp 2 (HTML-SDK auch in der Vollansicht), darunter weiter 1
  * v4: Dezimalkomma: reine Zahl+Einheit-Texte aus GetValueFormatted mit Punkt werden auf Komma umgestellt
  * v3: Vorgabe Abstand Kachelüberschrift 50 px (28 px war zu knapp)
  * v2: Netz als Basiskomponente (eigene Einstellungen, Anzeige im Gebäude, Inselbetrieb = n/a), nicht mehr in der
@@ -66,8 +67,9 @@ class KachelEnergiefluss extends IPSModule
 
         $this->RegisterTimer('AgeTimer', 0, 'KEF_Refresh($_IPS[\'TARGET\']);');
 
-        // Visualisierungstyp 1 = HTML-SDK
-        $this->SetVisualizationType(1);
+        // 1 = HTML-SDK nur in der Kachel; 2 = auch in der Vollansicht (ab Symcon 9.1). Ohne 2 zeigt die
+        // Vollansicht nur die (leere) Objektliste.
+        $this->SetVisualizationType(version_compare(IPS_GetKernelVersion(), '9.1', '>=') ? 2 : 1);
     }
 
     public function ApplyChanges()

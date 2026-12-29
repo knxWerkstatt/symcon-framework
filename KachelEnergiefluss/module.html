@@ -2,8 +2,9 @@
 <!--
   KachelEnergiefluss - Darstellung (HTML-SDK)
   Hannes Hacker - KNX Werkstatt
-  Version: v8
-  Erstellt: 25.12.2026, 17:55
+  Version: v9
+  Erstellt: 29.12.2026, 09:29
+  v9: Vollansicht (Symcon 9.1): Inhalt höchstens --max-w breit und zentriert.
   v8: Ränder wie Symcon-Standardkachel (Inhalt links/rechts 16 px innerhalb der Kachel); bei Treppe oben und unten
       schmale linke Rinne; Fußzeile bleibt volle Breite; Rinnenbreite für schmale Kacheln greift jetzt (.ef statt .tile).
   v7: rechter Abstand zum Kachelrand +4 px (Skin-Variable --edge-r).
@@ -39,7 +40,7 @@ body{box-sizing:border-box;padding:4px}
   --row-radius:10px;
   --row-min-h:62px;              /* gleiche Höhe für alle Zeilen, auch ohne Ladestand */
   --head-align:right;            /* Bereichsüberschriften */
-  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;--fs-bld:22px;--edge-r:16px;--fs-net:15px;
+  --fs-name:17px;--fs-val:20px;--fs-head:12.5px;--fs-bld:22px;--edge-r:16px;--max-w:900px;--fs-net:15px;
   --muted:color-mix(in srgb,currentColor 60%,transparent);
   --line:color-mix(in srgb,currentColor 16%,transparent);
   --pipe:color-mix(in srgb,currentColor 20%,transparent);
@@ -47,7 +48,7 @@ body{box-sizing:border-box;padding:4px}
   --g:32px;          /* Rinne für Sammelleitungen */
   --step:22px;       /* Einrückung je Zeile bei Treppe */
   container:tile / inline-size;font-size:14px}
-.ef{position:relative;display:grid;padding-right:var(--edge-r);
+.ef{position:relative;display:grid;padding-right:var(--edge-r);max-width:var(--max-w);margin:0 auto;
   grid-template-columns:var(--gl,var(--g)) clamp(150px,30%,230px) var(--g) minmax(0,1fr);
   grid-template-rows:auto auto auto auto;row-gap:16px}
 .blk{display:flex;flex-direction:column;gap:6px;min-width:0;position:relative;z-index:1}

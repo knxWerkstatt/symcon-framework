@@ -6,8 +6,9 @@ declare(strict_types=1);
  * Test KachelEnergiefluss: Nachricht für eine Beispielanlage (Platzhalter-IDs, keine Kundendaten)
  * Aufruf: php tests/test_energiefluss.php [ausgabe.json]
  * Hannes Hacker - KNX Werkstatt
- * Version: v4
- * Erstellt: 25.12.2026, 18:28
+ * Version: v5
+ * Erstellt: 29.12.2026, 09:29
+ * v5: Prüfung Visualisierungstyp je Symcon-Version
  * v4: Prüfungen Dezimalkomma
  * v3: Netz als Basiskomponente (Eigenschaften statt Teilnehmerzeile), Einheit kW, Inselbetrieb
  * v2: Platzhalter-IDs statt Anlagen-IDs
@@ -65,6 +66,11 @@ $m = new KachelEnergiefluss();
 $m->props = ['Participants' => json_encode($participants), 'HouseVariable' => 10003,
     'GridVariable' => 10011, 'GridVariable2' => 10012, 'GridStatusMode' => 'age'];
 $m->Create();
+check('Vollansicht ab 9.1: Typ 2', $m->visType, 2);
+$GLOBALS['IPS_KERNEL'] = '8.1';
+$m->Create();
+check('vor 9.1: Typ 1', $m->visType, 1);
+unset($GLOBALS['IPS_KERNEL']);
 $m->ApplyChanges();
 $msg = json_decode(end($m->sent), true);
 

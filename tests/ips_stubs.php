@@ -5,8 +5,9 @@ declare(strict_types=1);
 /**
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v2
- * Erstellt: 29.12.2026, 09:19
+ * Version: v3
+ * Erstellt: 29.12.2026, 09:29
+ * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
  * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector
  */
 
@@ -63,7 +64,8 @@ class IPSModule
     protected function ReadPropertyBoolean(string $n): bool { return (bool) $this->props[$n]; }
     protected function RegisterTimer(string $n, int $ms, string $script) { $this->timers[$n] = $ms; }
     protected function SetTimerInterval(string $n, int $ms) { $this->timers[$n] = $ms; }
-    protected function SetVisualizationType(int $t) {}
+    public $visType = null;
+    protected function SetVisualizationType(int $t) { $this->visType = $t; }
     protected function SetStatus(int $s) { $this->status = $s; }
     protected function UpdateVisualizationValue(string $v) { $this->sent[] = $v; }
     protected function GetMessageList(): array { return $this->messages; }
@@ -89,3 +91,5 @@ class IPSModule
     protected function SendDebug(string $m, string $d, int $f) {}
     protected function LogMessage(string $t, int $type) { $this->log[] = [$t, $type]; }
 }
+
+function IPS_GetKernelVersion() { return $GLOBALS['IPS_KERNEL'] ?? '9.1'; }
