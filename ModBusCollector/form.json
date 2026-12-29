@@ -66,10 +66,6 @@
                             { "caption": "php_bedingung", "value": "php_bedingung" }
                         ] } },
                         { "name": "PruefParam", "caption": "Pruef-Parameter", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
-                        { "name": "PruefSeverity", "caption": "Verletzung", "width": "100px", "add": "Warnung", "edit": { "type": "Select", "options": [
-                            { "caption": "Warnung", "value": "Warnung" },
-                            { "caption": "Fehler", "value": "Fehler" }
-                        ] } },
                         { "name": "Formel", "caption": "Formel (PHP, $v)", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
                         { "name": "Zieltyp", "caption": "Zieltyp", "width": "80px", "add": "float", "edit": { "type": "Select", "options": [
                             { "caption": "float", "value": "float" },
