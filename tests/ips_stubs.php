@@ -3,14 +3,19 @@
 declare(strict_types=1);
 
 /**
- * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was KachelEnergiefluss nutzt)
+ * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v1
- * Erstellt: 24.12.2026, 08:43
+ * Version: v2
+ * Erstellt: 29.12.2026, 09:19
+ * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector
  */
 
 const VM_UPDATE = 10603;
 const IM_CHANGESTATUS = 10505;
+const KL_NOTIFY = 10203;
+const KL_WARNING = 10204;
+const VARIABLETYPE_INTEGER = 1;
+const OBJECTTYPE_VARIABLE = 2;
 
 // Testwelt: Variablen [id => ['value' => ..., 'text' => ..., 'updated' => ts]], Instanzen [id => status]
 $GLOBALS['IPS_VARS'] = [];
@@ -23,9 +28,23 @@ function GetValue(int $id) { return $GLOBALS['IPS_VARS'][$id]['value']; }
 function GetValueFormatted(int $id): string { return $GLOBALS['IPS_VARS'][$id]['text']; }
 function IPS_GetVariable(int $id): array { return ['VariableUpdated' => $GLOBALS['IPS_VARS'][$id]['updated']]; }
 function IPS_GetInstance(int $id): array { return ['InstanceStatus' => $GLOBALS['IPS_INSTANCES'][$id]]; }
+function IPS_VariableProfileExists(string $n): bool { return false; }
+function IPS_CreateVariableProfile(string $n, int $t) {}
+function IPS_SetVariableProfileIcon(string $n, string $i) {}
+function IPS_SetVariableProfileAssociation(string $n, $v, string $t, string $i, int $c) {}
+
+// Eigene Variablen der Modulinstanz in $IPS_MODULE: Objekt-ID = crc32 des Idents
+function IPS_GetChildrenIDs(int $id): array { return array_map('crc32', array_keys($GLOBALS['IPS_MODULE']->vars)); }
+function IPS_GetObject(int $id): array { return ['ObjectType' => OBJECTTYPE_VARIABLE, 'ObjectIdent' => array_column(array_map(fn ($i) => [crc32($i), $i], array_keys($GLOBALS['IPS_MODULE']->vars)), 1, 0)[$id]]; }
 
 class IPSModule
 {
+    public int $InstanceID = 1;
+    public array $attributes = [];
+    public array $vars = [];    // Ident => ['type' => ..., 'value' => ...]
+    public array $writes = [];  // Idents in Schreibreihenfolge
+    public array $log = [];     // [Text, Typ]
+
     public array $props = [];
     public array $sent = [];
     public array $messages = [];
@@ -50,4 +69,23 @@ class IPSModule
     protected function GetMessageList(): array { return $this->messages; }
     protected function RegisterMessage(int $id, int $msg) { $this->messages[$id][] = $msg; }
     protected function UnregisterMessage(int $id, int $msg) { unset($this->messages[$id]); }
+    protected function RegisterAttributeString(string $n, string $v) { $this->attributes[$n] ??= $v; }
+    protected function ReadAttributeString(string $n): string { return $this->attributes[$n]; }
+    protected function WriteAttributeString(string $n, string $v) { $this->attributes[$n] = $v; }
+    protected function ConnectParent(string $guid) {}
+    protected function RegisterVariableInteger(string $i, string $n, string $p = '', int $pos = 0) { $this->vars[$i] ??= ['type' => 'int', 'value' => 0]; }
+    protected function RegisterVariableFloat(string $i, string $n, string $p = '', int $pos = 0) { $this->vars[$i] ??= ['type' => 'float', 'value' => 0.0]; }
+    protected function RegisterVariableString(string $i, string $n, string $p = '', int $pos = 0) { $this->vars[$i] ??= ['type' => 'string', 'value' => '']; }
+    protected function UnregisterVariable(string $i) { unset($this->vars[$i]); }
+    protected function SetValue(string $i, $v)
+    {
+        // wie Symcon: unbekannter Ident oder falscher Typ ist ein Fehler
+        if (!isset($this->vars[$i]) || get_debug_type($v) !== $this->vars[$i]['type']) {
+            throw new RuntimeException("SetValue: $i");
+        }
+        $this->vars[$i]['value'] = $v;
+        $this->writes[] = $i;
+    }
+    protected function SendDebug(string $m, string $d, int $f) {}
+    protected function LogMessage(string $t, int $type) { $this->log[] = [$t, $type]; }
 }

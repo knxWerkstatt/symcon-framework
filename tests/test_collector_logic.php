@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * Logiktest fuer CollectorLogic (reines PHP, kein IPS noetig)
- * Version: v1
- * Erstellt: 29.12.2026, 08:44
+ * Version: v2
+ * Erstellt: 29.12.2026, 09:19
  *
  * Aufruf:  php tests/test_collector_logic.php
  */
@@ -63,6 +63,9 @@ check('formel: Sentinel auf 0', $L::applyFormula(-2147483647, '$v == -2147483647
 check('formel: int-Cast rundet', $L::applyFormula(5, '$v / 2', 'int'), ['ok' => true, 'value' => 3]);
 check('formel: Syntaxfehler -> ok=false', $L::applyFormula(5, '$v /', 'float')['ok'], false);
 check('formel: nicht-numerisch -> ok=false', $L::applyFormula('x', '', 'float')['ok'], false);
+check('formel: NaN -> ok=false', $L::applyFormula(NAN, '', 'float')['ok'], false);
+check('formel: INF -> ok=false', $L::applyFormula(INF, '$v * 2', 'int')['ok'], false);
+check('formel: Division durch 0 -> ok=false', $L::applyFormula(5, '$v / 0', 'float')['ok'], false);
 
 // ---- Rollup ----
 $ok = CollectorLogic::Q_OK;

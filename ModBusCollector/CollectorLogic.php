@@ -5,8 +5,9 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * CollectorLogic - reine Pruef-/Normier-/Rollup-Logik des ModBus Collectors
- * Version: v1
- * Erstellt: 29.12.2026, 08:44
+ * Version: v2
+ * Erstellt: 29.12.2026, 09:19
+ * v2: nicht endliche Ergebnisse (NaN/INF) sind INVALID
  *
  * Bewusst OHNE IPS-Abhaengigkeiten, damit in reinem PHP (bzw. mit ips_stubs)
  * testbar. Siehe Feinkonzept v3:
@@ -126,8 +127,8 @@ class CollectorLogic
                 return ['ok' => false, 'value' => null];
             }
         }
-        if (!is_numeric($value)) {
-            // leere Formel, aber nicht-numerischer Rohwert: nicht castbar
+        if (!is_numeric($value) || !is_finite((float) $value)) {
+            // nicht-numerischer Rohwert (leere Formel) oder NaN/INF: nicht castbar
             return ['ok' => false, 'value' => null];
         }
         if ($zieltyp === 'int') {
