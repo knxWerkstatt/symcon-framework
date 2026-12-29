@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * Logiktest fuer CollectorLogic (reines PHP, kein IPS noetig)
- * Version: v2
- * Erstellt: 29.12.2026, 09:19
+ * Version: v3
+ * Erstellt: 29.12.2026, 09:28
  *
  * Aufruf:  php tests/test_collector_logic.php
  */
@@ -27,6 +27,40 @@ function check(string $msg, $got, $exp): void
 }
 
 $L = 'CollectorLogic';
+
+// ---- Stufe 1: Decode. Antwort als Hex: FC, Byte-Count, Daten ----
+function decode(string $hex, string $type, string $byte = 'big', string $word = 'hilo')
+{
+    try {
+        return CollectorLogic::decodeResponse(hex2bin($hex), $type, $byte, $word);
+    } catch (UnexpectedValueException $e) {
+        return 'FEHLER';
+    }
+}
+check('decode: UINT16', decode('0302ffff', 'UINT16'), 65535);
+check('decode: INT16 negativ', decode('0302ffff', 'INT16'), -1);
+check('decode: INT16 Minimum', decode('03028000', 'INT16'), -32768);
+check('decode: INT16 Maximum', decode('03027fff', 'INT16'), 32767);
+check('decode: UINT32 Maximum', decode('0304ffffffff', 'UINT32'), 4294967295);
+check('decode: INT32 Minimum (SMA-Sentinel)', decode('030480000000', 'INT32'), -2147483648);
+check('decode: INT32 negativ', decode('0304fffffffe', 'INT32'), -2);
+check('decode: FLOAT32', decode('030441480000', 'FLOAT32'), 12.5);
+check('decode: FC 4', decode('04020010', 'UINT16'), 16);
+// 0x12345678 = 305419896 in allen vier Reihenfolgen
+check('decode: big, hi-lo', decode('030412345678', 'UINT32', 'big', 'hilo'), 305419896);
+check('decode: big, lo-hi', decode('030456781234', 'UINT32', 'big', 'lohi'), 305419896);
+check('decode: little, hi-lo', decode('030434127856', 'UINT32', 'little', 'hilo'), 305419896);
+check('decode: little, lo-hi', decode('030478563412', 'UINT32', 'little', 'lohi'), 305419896);
+check('decode: 16 bit little', decode('03023412', 'UINT16', 'little'), 0x1234);
+check('decode: 16 bit ohne Wirkung der Wort-Reihenfolge', decode('03021234', 'UINT16', 'big', 'lohi'), 0x1234);
+check('decode: FLOAT32 lo-hi', decode('030400004148', 'FLOAT32', 'big', 'lohi'), 12.5);
+check('decode: mehr Register als noetig', decode('030400050006', 'UINT16'), 5);
+check('decode: leer', decode('', 'UINT16'), 'FEHLER');
+check('decode: zu kurz fuer 32 bit', decode('03021234', 'UINT32'), 'FEHLER');
+check('decode: Byte-Count passt nicht', decode('030412', 'UINT16'), 'FEHLER');
+check('decode: Exception-Antwort', decode('8302', 'UINT16'), 'FEHLER');
+check('decode: Typ unbekannt', decode('03021234', 'STRING'), 'FEHLER');
+check('decode: FLOAT32 NaN wird INVALID', $L::applyFormula(decode('03047fc00000', 'FLOAT32'), '', 'float')['ok'], false);
 
 // ---- Stufe 2: bereich ----
 check('bereich: im Bereich', $L::checkBereich(50, '0,100'), CollectorLogic::Q_OK);
