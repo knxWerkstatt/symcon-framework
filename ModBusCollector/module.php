@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 /**
  * Hannes Hacker - KNX Werkstatt
- * ModBus Collector - Geraetemodul (Geruest, noch ohne Modbus-Logik)
- * Version: v1
- * Erstellt: 28.12.2026, 19:52
+ * ModBus Collector - Geraetemodul (Variablenanlage; Stufen 1-4 noch Stub)
+ * Version: v2
+ * Erstellt: 29.12.2026, 00:15
  *
  * Siehe Feinkonzept v3 (EMS_Collector_Feinkonzept.md):
  * Stufen 1-4 je Register, Register-Qualitaet intern, Geraete-Status-Aggregat
@@ -48,9 +48,12 @@ class ModBusCollector extends IPSModule
     {
         parent::ApplyChanges();
 
-        // TODO: je Register die Wert-Variable anlegen/aufraeumen (RegisterVariable* per Ident)
-        // TODO: Status-Flag (int, Profil 0..3) und Status-Info (string) sicherstellen
+        // Geraete-Status-Profil und -Variablen sicherstellen
+        $this->ensureStatusProfile();
         $this->ensureStatusVariables();
+
+        // Wert-Variablen je Register anlegen, entfallene aufraeumen
+        $this->applyRegisterVariables();
 
         // Timer gemaess Poll-Intervall setzen
         $this->SetTimerInterval('Collect', $this->ReadPropertyInteger('PollInterval'));
@@ -100,10 +103,88 @@ class ModBusCollector extends IPSModule
     // Interne Helfer (Stubs, siehe Feinkonzept v3)
     // =========================================================================
 
-    /** Status-Flag (int) und Status-Info (string) anlegen. STUB. */
+    /** Geraete-Status-Profil (Enum 0..3) sicherstellen. */
+    private function ensureStatusProfile(): void
+    {
+        $name = 'MBC.DeviceStatus';
+        if (!IPS_VariableProfileExists($name)) {
+            IPS_CreateVariableProfile($name, VARIABLETYPE_INTEGER);
+            IPS_SetVariableProfileIcon($name, 'Information');
+        }
+        // 0 STALE, 1 OK, 2 Warnung, 3 Fehler (0 = sicherer Default)
+        $assoc = [
+            [0, 'STALE',   0x9E9E9E],
+            [1, 'OK',      0x3E8E41],
+            [2, 'Warnung', 0xD98200],
+            [3, 'Fehler',  0xC0392B],
+        ];
+        foreach ($assoc as [$value, $text, $color]) {
+            IPS_SetVariableProfileAssociation($name, $value, $text, '', $color);
+        }
+    }
+
+    /** Status-Flag (int, Profil) und Status-Info (string) anlegen. */
     private function ensureStatusVariables(): void
     {
-        // TODO
+        $this->RegisterVariableInteger('StatusFlag', 'Status', 'MBC.DeviceStatus', 10);
+        $this->RegisterVariableString('StatusInfo', 'Status-Info', '', 11);
+    }
+
+    /** Wert-Variable je Register anlegen (Typ aus Zieltyp), entfallene entfernen. */
+    private function applyRegisterVariables(): void
+    {
+        $registers = json_decode($this->ReadPropertyString('Registers'), true);
+        if (!is_array($registers)) {
+            $registers = [];
+        }
+
+        $keep = ['StatusFlag', 'StatusInfo'];
+        $position = 20;
+
+        foreach ($registers as $reg) {
+            $sourceName = (string) ($reg['Name'] ?? '');
+            if ($sourceName === '') {
+                continue;
+            }
+            $ident = $this->identFromName($sourceName);
+            $keep[] = $ident;
+
+            $zieltyp = (string) ($reg['Zieltyp'] ?? 'float');
+            if ($zieltyp === 'int') {
+                $this->RegisterVariableInteger($ident, $sourceName, '', $position);
+            } else {
+                $this->RegisterVariableFloat($ident, $sourceName, '', $position);
+            }
+            $position++;
+        }
+
+        $this->removeOrphanVariables($keep);
+    }
+
+    /** Aus einem Registernamen einen gueltigen Symcon-Ident bilden. */
+    private function identFromName(string $name): string
+    {
+        $ident = preg_replace('/[^A-Za-z0-9_]/', '_', $name);
+        if ($ident === '' || !preg_match('/^[A-Za-z_]/', $ident)) {
+            $ident = 'R_' . $ident;
+        }
+        return $ident;
+    }
+
+    /** Eigene Wert-Variablen entfernen, deren Register aus der Config verschwunden ist. */
+    private function removeOrphanVariables(array $keepIdents): void
+    {
+        foreach (IPS_GetChildrenIDs($this->InstanceID) as $childID) {
+            $object = IPS_GetObject($childID);
+            if ($object['ObjectType'] !== OBJECTTYPE_VARIABLE) {
+                continue;
+            }
+            $ident = $object['ObjectIdent'];
+            if ($ident === '' || in_array($ident, $keepIdents, true)) {
+                continue;
+            }
+            $this->UnregisterVariable($ident);
+        }
     }
 
     /** Stufe 1: Register lesen (modbus: SendDataToParent + Decode / ips_variable: GetValue). STUB. */
