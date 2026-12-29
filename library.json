@@ -1,12 +1,12 @@
 {
     "id": "{185CAA4F-E234-46F8-AF99-742DD47E5CA3}",
     "author": "Hannes Hacker - KNX Werkstatt",
-    "name": "Symcon Framework",
+    "name": "Symcon AddOns",
     "url": "https://github.com/knxWerkstatt/symcon-framework",
     "compatibility": {
         "version": "7.1"
     },
     "version": "0.2",
-    "build": 14,
-    "date": 1798532935
+    "build": 15,
+    "date": 1798534889
 }
