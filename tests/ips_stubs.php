@@ -5,8 +5,9 @@ declare(strict_types=1);
 /**
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v6
- * Erstellt: 29.12.2026, 14:27
+ * Version: v8
+ * Erstellt: 29.12.2026, 16:40
+ * v8: GetTimerInterval (CollectorCommon)
  * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
  * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector
  */
@@ -65,6 +66,7 @@ class IPSModule
 
     public function Create() {}
     public function ApplyChanges() {}
+    public function MessageSink($TimeStamp, $SenderID, $Message, $Data) {}
     protected function RegisterPropertyString(string $n, string $v) { $this->props[$n] ??= $v; }
     protected function RegisterPropertyInteger(string $n, int $v) { $this->props[$n] ??= $v; }
     protected function RegisterPropertyFloat(string $n, float $v) { $this->props[$n] ??= $v; }
@@ -75,6 +77,7 @@ class IPSModule
     protected function ReadPropertyBoolean(string $n): bool { return (bool) $this->props[$n]; }
     protected function RegisterTimer(string $n, int $ms, string $script) { $this->timers[$n] = $ms; }
     protected function SetTimerInterval(string $n, int $ms) { $this->timers[$n] = $ms; }
+    protected function GetTimerInterval(string $n): int { return $this->timers[$n]; }
     public $visType = null;
     protected function SetVisualizationType(int $t) { $this->visType = $t; }
     protected function SetStatus(int $s) { $this->status = $s; }

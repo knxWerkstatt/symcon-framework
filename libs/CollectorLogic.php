@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 /**
  * Hannes Hacker - KNX Werkstatt
- * CollectorLogic - reine Pruef-/Normier-/Rollup-Logik des ModBus Collectors
- * Version: v5
- * Erstellt: 29.12.2026, 13:54
- * v3: Decode der Modbus-Antwort (Stufe 1)
+ * CollectorLogic - reine Pruef-/Normier-/Rollup-Logik, gemeinsamer Kern aller Collector-Module
+ * Version: v6
+ * Erstellt: 29.12.2026, 16:40
+ * v6: liegt in libs, Decode der Modbus-Antwort ist jetzt in CollectorModBus/ModBusDecode.php
  * v2: nicht endliche Ergebnisse (NaN/INF) sind INVALID
  *
  * Bewusst OHNE IPS-Abhaengigkeiten, damit in reinem PHP (bzw. mit ips_stubs)
@@ -29,61 +29,6 @@ class CollectorLogic
     public const S_OK    = 1;
     public const S_WARN  = 2;
     public const S_ERROR = 3;
-
-    // Registeranzahl (16-bit-Worte) je Datentyp
-    private const WORDS = ['UINT16' => 1, 'INT16' => 1, 'UINT32' => 2, 'INT32' => 2, 'FLOAT32' => 2];
-
-    /** Benoetigte Registeranzahl eines Datentyps; unbekannter Typ -> UnexpectedValueException. */
-    public static function wordCount(string $dataType): int
-    {
-        if (!isset(self::WORDS[$dataType])) {
-            throw new \UnexpectedValueException('Datentyp unbekannt: ' . $dataType);
-        }
-        return self::WORDS[$dataType];
-    }
-
-    /**
-     * Stufe 1, Decode: Antwort des ModBus-Gateways (FC, Byte-Count, Daten) in einen Rohwert wandeln.
-     * $byteOrder: big|little (Bytes im Wort), $wordOrder: hilo|lohi (Worte bei 32 bit).
-     * Mehr gelesene Register als noetig sind erlaubt, es zaehlen die ersten.
-     * Wirft UnexpectedValueException, wenn die Antwort nicht zum Datentyp passt (-> INVALID).
-     */
-    public static function decodeResponse(string $response, string $dataType, string $byteOrder = 'big', string $wordOrder = 'hilo')
-    {
-        $need = 2 * self::wordCount($dataType);
-        if (strlen($response) < 2 || (ord($response[0]) & 0x80) !== 0) {
-            throw new \UnexpectedValueException('keine gültige Modbus-Antwort: ' . bin2hex($response));
-        }
-        $data = substr($response, 2);
-        if (strlen($data) !== ord($response[1]) || strlen($data) < $need) {
-            throw new \UnexpectedValueException('Antwortlänge passt nicht zu ' . $dataType . ': ' . bin2hex($response));
-        }
-
-        // Auf Big-Endian mit hohem Wort zuerst normalisieren
-        $words = str_split(substr($data, 0, $need), 2);
-        if ($byteOrder === 'little') {
-            $words = array_map('strrev', $words);
-        }
-        if ($wordOrder === 'lohi') {
-            $words = array_reverse($words);
-        }
-        $bytes = implode('', $words);
-
-        switch ($dataType) {
-            case 'UINT16':
-                return unpack('n', $bytes)[1];
-            case 'INT16':
-                $v = unpack('n', $bytes)[1];
-                return $v >= 0x8000 ? $v - 0x10000 : $v;
-            case 'UINT32':
-                return unpack('N', $bytes)[1];
-            case 'INT32':
-                $v = unpack('N', $bytes)[1];
-                return $v >= 0x80000000 ? $v - 0x100000000 : $v;
-            default: // FLOAT32
-                return unpack('G', $bytes)[1];
-        }
-    }
 
     /**
      * Stufe 2: Rohwert pruefen. Liefert Q_OK | Q_INVALID | Q_OUT_OF_RANGE.

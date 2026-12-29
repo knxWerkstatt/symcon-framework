@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 /**
  * Hannes Hacker - KNX Werkstatt
- * Zyklustest ModBusCollector::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
- * Version: v6
- * Erstellt: 29.12.2026, 14:27
+ * Zyklustest CollectorModBus::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
+ * Version: v7
+ * Erstellt: 29.12.2026, 16:40
  *
  * Aufruf:  php tests/test_collector_module.php
  */
 
 require __DIR__ . '/ips_stubs.php';
-require __DIR__ . '/../ModBusCollector/module.php';
+require __DIR__ . '/../CollectorModBus/module.php';
+require __DIR__ . '/../CollectorCommon/module.php';
 
 $fail = 0;
 $pass = 0;
@@ -28,7 +29,7 @@ function check(string $msg, $got, $exp): void
 }
 
 /** Modul mit einspeisbaren Rohwerten; fehlender Eintrag = kein Read (null). */
-class CollectorProbe extends ModBusCollector
+class CollectorProbe extends CollectorModBus
 {
     public array $raw = [];
     protected function readRegister(array $reg)
@@ -36,14 +37,14 @@ class CollectorProbe extends ModBusCollector
         $raw = $this->raw[$reg['Name']] ?? null;
         // Antwort-Bytes laufen durch den echten Decode
         return isset($reg['DataType']) && $raw !== null
-            ? CollectorLogic::decodeResponse($raw, $reg['DataType'], $this->props['ByteOrder'], $this->props['WordOrder'])
+            ? ModBusDecode::decodeResponse($raw, $reg['DataType'], $this->props['ByteOrder'], $this->props['WordOrder'])
             : $raw;
     }
     public function info(): string { return $this->vars['StatusInfo']['value']; }
     public function flag(): int { return $this->vars['StatusFlag']['value']; }
 }
 
-function make(string $class, array $registers): ModBusCollector
+function make(string $class, array $registers): CollectorBase
 {
     $m = new $class();
     $GLOBALS['IPS_MODULE'] = $m;
@@ -63,12 +64,13 @@ $regs = [
 
 // ---- Datenfluss zum ModBus-Gateway: Senden und Empfangen muessen angegeben sein ----
 // GUIDs wie im Symcon-Modul EM24-DIN; fehlt eine, meldet Symcon "Datenfluss ist inkompatibel"
-$meta = json_decode(file_get_contents(__DIR__ . '/../ModBusCollector/module.json'), true);
+check('module.json: GUID bleibt, sonst geht die Instanz verloren', json_decode(file_get_contents(__DIR__ . '/../CollectorModBus/module.json'), true)['id'], '{663B124C-E694-47B1-A0FA-8262952A7D05}');
+$meta = json_decode(file_get_contents(__DIR__ . '/../CollectorModBus/module.json'), true);
 check('module.json: zum Gateway', $meta['parentRequirements'], ['{E310B701-4AE7-458E-B618-EC13A1A6F6A8}']);
 check('module.json: vom Gateway', $meta['implemented'], ['{77B31ABB-18FA-4B91-BB63-E5B2AB5588F4}']);
 
 // ---- Echtes Modul ohne aktives Gateway -> rot, keine Daten ----
-$m = make('ModBusCollector', $regs);
+$m = make('CollectorModBus', $regs);
 $m->Collect();
 check('ohne gateway: Status Fehler', $m->vars['StatusFlag']['value'], CollectorLogic::S_ERROR);
 check('ohne gateway: Info', $m->vars['StatusInfo']['value'],
@@ -79,10 +81,10 @@ $m->Collect();
 check('ohne gateway: zweiter Lauf meldet nicht erneut', count($m->log), 3);
 
 // ---- Ohne Register ----
-$m = make('ModBusCollector', []);
+$m = make('CollectorModBus', []);
 $m->Collect();
 check('leer: STALE', $m->vars['StatusFlag']['value'], CollectorLogic::S_STALE);
-check('leer: Info', $m->vars['StatusInfo']['value'], 'Keine Register konfiguriert');
+check('leer: Info', $m->vars['StatusInfo']['value'], 'Keine Werte konfiguriert');
 
 // ---- Voller Zyklus mit Werten ----
 $m = make('CollectorProbe', $regs);
@@ -141,7 +143,7 @@ check('decode-fehler: Info', strpos($m->info(), 'Fehler: P nicht auswertbar seit
 check('decode-fehler: alter Wert bleibt', $m->vars['P']['value'], -2.0);
 
 // ---- Lesen ueber das Gateway ----
-$m = make('ModBusCollector', [
+$m = make('CollectorModBus', [
     ['Name' => 'U', 'Mandatory' => true, 'InputType' => 'modbus', 'Address' => 100, 'FC' => 4, 'Quantity' => 1, 'DataType' => 'UINT32', 'Zieltyp' => 'int'],
     ['Name' => 'T', 'Mandatory' => false, 'InputType' => 'modbus', 'Address' => 200, 'FC' => 3, 'Quantity' => 1, 'DataType' => 'INT16', 'Zieltyp' => 'float'],
     ['Name' => 'W', 'Mandatory' => false, 'InputType' => 'modbus', 'Address' => 300, 'FC' => 6, 'Quantity' => 1, 'DataType' => 'UINT16', 'Zieltyp' => 'int'],
@@ -164,7 +166,7 @@ $m->responses[200] = hex2bin('0304fff6'); // Byte-Count passt nicht
 $m->TestRead();
 $log = preg_replace('/\d+ ms|\d\d:\d\d:\d\d|\d+\.\d s/', '#', $m->form['TestResult']['caption']);
 check('test: Protokoll', explode("\n", $log), [
-    'Test gestartet um #, 3 Register. Es wird nichts geschrieben.',
+    'Test gestartet um #, 3 Werte. Es wird nichts geschrieben.',
     '',
     'Verbindung über „Objekt 700“ (700) ... erfolgreich',
     'Verbindung über „Objekt 800“ (800) ... FEHLER: Instanz ist gestört (Status 200)',
@@ -185,12 +187,12 @@ check('test: Protokoll', explode("\n", $log), [
     'FEHLER: nur Function Code 03 und 04 erlaubt, eingestellt ist 6',
     'Abbruch: nicht auswertbar, der alte Wert bliebe stehen',
     '',
-    'Fertig nach #: 1 von 3 Registern OK, _status wäre „Warnung“.',
+    'Fertig nach #: 1 von 3 Werten OK, _status wäre „Warnung“.',
 ]);
 check('test: nichts geschrieben', count($m->writes), $writes);
 
 // Prüfung, Formel und Ausfall im Protokoll; negativer Rohwert als Hex
-$m = make('ModBusCollector', [
+$m = make('CollectorModBus', [
     ['Name' => 'A', 'Mandatory' => true, 'Address' => 1, 'DataType' => 'INT16', 'PruefRegel' => 'bereich', 'PruefParam' => '0,100', 'Formel' => '$v / 10'],
     ['Name' => 'B', 'Mandatory' => true, 'Address' => 1, 'DataType' => 'INT16', 'Formel' => '$v / 0'],
     ['Name' => 'C', 'Mandatory' => true, 'Address' => 9],
@@ -213,9 +215,9 @@ $m->Collect();
 check('test: Zyklus danach schreibt wieder', end($m->writes), 'SnapshotReady');
 check('test: Zyklus lässt das Protokoll stehen', $m->form['TestResult']['caption'], $log);
 
-$m = make('ModBusCollector', []);
+$m = make('CollectorModBus', []);
 $m->TestRead();
-check('test: ohne Register', strpos($m->form['TestResult']['caption'], 'Abbruch: keine Register') !== false, true);
+check('test: ohne Register', strpos($m->form['TestResult']['caption'], 'Abbruch: keine Werte') !== false, true);
 
 // ---- Vorhandene Symcon-Variable als Quelle ----
 $GLOBALS['IPS_VARS'] = [
@@ -225,7 +227,7 @@ $GLOBALS['IPS_VARS'] = [
     504 => ['value' => 1, 'updated' => time(), 'parent' => 1],
 ];
 $src = fn (string $n, int $id, int $stale) => ['Name' => $n, 'Mandatory' => true, 'InputType' => 'ips_variable', 'SourceVarID' => $id, 'StaleSeconds' => $stale, 'Zieltyp' => 'float'];
-$m = make('ModBusCollector', [$src('Frisch', 501, 180), $src('Alt', 502, 180), $src('OhneAlter', 503, 0), $src('Eigene', 504, 0), $src('Fehlt', 999, 0)]);
+$m = make('CollectorCommon', [$src('Frisch', 501, 180), $src('Alt', 502, 180), $src('OhneAlter', 503, 0), $src('Eigene', 504, 0), $src('Fehlt', 999, 0)]);
 $m->Collect();
 check('variable: Wert', $m->vars['Frisch']['value'], 21.5);
 check('variable: Boolean als Zahl, Alter aus', $m->vars['OhneAlter']['value'], 1.0);
@@ -236,14 +238,13 @@ foreach ([
     'Lese Variable „Objekt 502“ (502) ... FEHLER: seit 600 s nicht aktualisiert, erlaubt sind 180 s',
     'FEHLER: Quellvariable 504 gehört zum Collector selbst',
     'FEHLER: Quellvariable 999 gibt es nicht',
-    '2 von 5 Registern OK',
+    '2 von 5 Werten OK',
 ] as $line) {
     check("variable: enthält $line", strpos($log, $line) !== false, true);
 }
-check('variable: ohne Modbus-Register kein Verbindungstest', strpos($log, 'Verbindung'), false);
+check('variable: kein Verbindungstest', strpos($log, 'Verbindung'), false);
 
-// ---- Formular: Dialog passt zu Quelle und Pruefregel ----
-$form = json_decode($m->GetConfigurationForm(), true);
+// ---- Formular: beide Module, Dialog passt zu Quelle und Pruefregel ----
 $find = function (array $items, string $name) use (&$find) {
     foreach ($items as $item) {
         if (($item['name'] ?? '') === $name) {
@@ -256,20 +257,81 @@ $find = function (array $items, string $name) use (&$find) {
     }
     return null;
 };
-$list = $find($form['elements'], 'Registers');
 // Das Dialog-Skript so ausfuehren, wie Symcon es tut: ausserhalb des Moduls
 function MBC_UIRegisterForm(int $id, string $type, string $rule): string { return $GLOBALS['IPS_MODULE']->UIRegisterForm($type, $rule); }
-$open = function (array $Registers) use ($list) { $id = 1; return eval($list['form']); };
-$dialog = $open(['InputType' => 'modbus', 'PruefRegel' => 'aus']);
-check('dialog: Modbus-Felder', [$find($dialog, 'PanelModbus')['visible'], $find($dialog, 'PanelVariable')['visible'], $find($dialog, 'PruefParam')['visible']], [true, false, false]);
-$dialog = $open(['InputType' => 'ips_variable', 'PruefRegel' => 'bereich']);
-check('dialog: Quellvariable', [$find($dialog, 'PanelModbus')['visible'], $find($dialog, 'PanelVariable')['visible'], $find($dialog, 'PruefParam')['caption']], [false, true, 'Kleinster und größter Rohwert']);
-$m->UISourceChanged('ips_variable');
-$m->UIRuleChanged('aus');
-check('dialog: Umschalten', [$m->form['PanelModbus']['visible'], $m->form['PanelVariable']['visible'], $m->form['PruefParam']['visible']], [false, true, false]);
-foreach ($list['columns'] as $column) {
-    check('dialog: Feld fuer Spalte ' . $column['name'], $find($dialog, $column['name']) !== null, true);
+function COC_UIRegisterForm(int $id, string $type, string $rule): string { return $GLOBALS['IPS_MODULE']->UIRegisterForm($type, $rule); }
+foreach (['CollectorModBus' => 'MBC', 'CollectorCommon' => 'COC'] as $class => $prefix) {
+    $m = make($class, []);
+    $json = $m->GetConfigurationForm();
+    check("formular $class: alles eingesetzt", preg_match('/"insert"|\{\{/', $json), 0);
+    preg_match_all('/([A-Z]{3})_\w+\(/', $json, $calls);
+    check("formular $class: nur eigener Prefix", array_unique($calls[1]), [$prefix]);
+    preg_match_all('/' . $prefix . '_(\w+)\(/', $json . $m->UIRegisterForm('', 'aus'), $calls);
+    foreach (array_unique($calls[1]) as $method) {
+        check("formular $class: $method ist öffentlich", (new ReflectionMethod($class, $method))->isPublic(), true);
+    }
+    $form = json_decode($json, true);
+    foreach (array_keys($m->props) as $property) {
+        check("formular $class: Feld $property", $find($form['elements'], $property) !== null, true);
+    }
+    $list = $find($form['elements'], 'Registers');
+    $open = function (array $Registers) use ($list) { $id = 1; return eval($list['form']); };
+    $dialog = $open([]);
+    check("dialog $class: ohne Prüfung kein Parameter", $find($dialog, 'PruefParam')['visible'], false);
+    check("dialog $class: Prüfregel", $find($open(['PruefRegel' => 'bereich']), 'PruefParam')['caption'], 'Kleinster und größter Rohwert');
+    foreach ($list['columns'] as $column) {
+        check("dialog $class: Feld für Spalte " . $column['name'], $find($dialog, $column['name']) !== null, true);
+    }
+    $m->UIRuleChanged('aus');
+    check("dialog $class: Umschalten", $m->form['PruefParam']['visible'], false);
+    if ($class === 'CollectorModBus') {
+        $panels = fn (array $d) => [$find($d, 'PanelModbus')['visible'], $find($d, 'PanelLegacy')['visible']];
+        check('dialog: Modbus-Zeile', $panels($open(['InputType' => 'modbus'])), [true, false]);
+        check('dialog: alte Variablenzeile', $panels($open(['InputType' => 'ips_variable'])), [false, true]);
+        check('formular: ohne Altbestand kein Hinweis', $find($form['elements'], 'LegacyHint')['visible'], false);
+    }
 }
+
+// ---- Altbestand: Symcon-Variable im CollectorModBus ----
+$GLOBALS['IPS_VARS'] = [501 => ['value' => 21.5, 'updated' => time()]];
+$old = [$src('Temp', 501, 180), ['Name' => 'U', 'Mandatory' => true, 'Address' => 1, 'DataType' => 'UINT16']];
+$m = make('CollectorModBus', $old);
+$m->parentActive = true;
+$m->responses = [1 => hex2bin('03020007')];
+$m->vars['Temp']['value'] = 19.0;
+$m->ApplyChanges();
+$m->Collect();
+check('altbestand: Variable und Wert bleiben', $m->vars['Temp']['value'], 19.0);
+check('altbestand: Modbus läuft weiter', $m->vars['U']['value'], 7.0);
+check('altbestand: Status', [$m->vars['StatusFlag']['value'], $m->vars['StatusInfo']['value']],
+    [CollectorLogic::S_ERROR, 'Fehler: Temp wird nicht mehr gelesen (Symcon-Variable, bitte in einen CollectorCommon übernehmen)']);
+check('altbestand: Meldung', strpos($m->log[0][0], 'Nicht mehr gelesen') === 0, true);
+$hint = $find(json_decode($m->GetConfigurationForm(), true)['elements'], 'LegacyHint');
+check('altbestand: Hinweis nennt die Zeile', [$hint['visible'], strpos($hint['caption'], 'Variable ist: Temp.') !== false], [true, true]);
+$oldExport = base64_decode(substr($m->ExportConfig(), strlen('data:application/json;base64,')));
+
+// ---- CollectorCommon: Aktualisierung loest aus, Intervall kontrolliert ----
+$m = make('CollectorCommon', [$src('T', 501, 180), $src('T2', 501, 0), $src('Eigene', crc32('StatusFlag'), 0)]);
+$GLOBALS['IPS_VARS'][crc32('StatusFlag')] = ['value' => 1, 'updated' => time(), 'parent' => 1];
+$m->ApplyChanges();
+check('common: beobachtet die Quelle einmal, sich selbst nie', $m->messages, [501 => [VM_UPDATE]]);
+check('common: Kontroll-Intervall', $m->timers['Collect'], 10000);
+$m->MessageSink(0, 501, VM_UPDATE, []);
+check('common: Aktualisierung zieht den Lauf vor', $m->timers['Collect'], 250);
+$m->Collect();
+check('common: Wert, danach wieder Intervall', [$m->vars['T']['value'], $m->timers['Collect']], [21.5, 10000]);
+check('common: Marker zuletzt', end($m->writes), 'SnapshotReady');
+$GLOBALS['IPS_VARS'][501]['updated'] = time() - 500;
+$m->Collect();
+check('common: verstummte Quelle fällt im Intervall auf', strpos($m->vars['StatusInfo']['value'], 'T keine Daten seit') !== false, true);
+$m->SetTestMode(true);
+$m->MessageSink(0, 501, VM_UPDATE, []);
+check('common: im Testmodus löst nichts aus', $m->timers['Collect'], 0);
+$m->Collect();
+check('common: Testmodus bleibt aus', $m->timers['Collect'], 0);
+$m->props['Registers'] = '[]';
+$m->ApplyChanges();
+check('common: Anmeldung entfernt', $m->messages, []);
 
 // ---- Testmodus ----
 $m = new CollectorProbe();
@@ -300,7 +362,7 @@ $m->ApplyChanges();
 check('testmodus: laufende Instanz laeuft nach Update weiter', $m->timers['Collect'], 2000);
 
 // ---- Export und Import ----
-function import(ModBusCollector $m, string $json): string
+function import(CollectorBase $m, string $json): string
 {
     ob_start();
     $m->ImportConfig(base64_encode($json));
@@ -309,8 +371,8 @@ function import(ModBusCollector $m, string $json): string
 $m->props['PollInterval'] = 5000;
 $export = base64_decode(substr($m->ExportConfig(), strlen('data:application/json;base64,')));
 $saved = $m->props;
-$m2 = make('ModBusCollector', []);
-check('import: Meldung', import($m2, $export), 'Import uebernommen.');
+$m2 = make('CollectorModBus', []);
+check('import: Meldung', import($m2, $export), 'Import übernommen, Anzahl Werte: 1.');
 check('import: Config identisch', json_decode($m2->props['Registers'], true), json_decode($saved['Registers'], true));
 check('import: Intervall und Timer', [$m2->props['PollInterval'], $m2->timers['Collect']], [5000, 5000]);
 check('import: Variablen angelegt', isset($m2->vars['A']), true);
@@ -325,8 +387,21 @@ foreach ([
 }
 check('import: abgelehnte Dateien aendern nichts', $m2->props, $before);
 
+// Alte Dateien und Umzug der Variablenzeilen
+$m2 = make('CollectorModBus', []);
+check('import: Datei des ModBusCollector passt weiter', import($m2, str_replace('"CollectorModBus"', '"ModBusCollector"', $export)), 'Import übernommen, Anzahl Werte: 1.');
+foreach (['CollectorModBus', 'ModBusCollector'] as $name) {
+    $m2 = make('CollectorCommon', []);
+    check("umzug aus $name", import($m2, str_replace('"CollectorModBus"', "\"$name\"", $oldExport)), 'Import übernommen, Anzahl Werte: 1.');
+    check("umzug aus $name: nur Variablenzeile, eigenes Intervall", [json_decode($m2->props['Registers'], true), $m2->props['PollInterval']],
+        [[['Name' => 'Temp', 'Mandatory' => true, 'SourceVarID' => 501, 'StaleSeconds' => 180, 'Zieltyp' => 'float']], 10000]);
+}
+check('umzug: Datei ohne Variablenzeilen abgelehnt', strpos(import($m2, $export), 'Import abgebrochen'), 0);
+$common = base64_decode(substr($m2->ExportConfig(), strlen('data:application/json;base64,')));
+check('import: CollectorCommon-Datei passt nicht in CollectorModBus', strpos(import(make('CollectorModBus', []), $common), 'Import abgebrochen'), 0);
+
 // ---- Umbenennung bestehender Variablen, eigene Namen bleiben ----
-$m = make('ModBusCollector', []);
+$m = make('CollectorModBus', []);
 check('namen: neu', array_values($m->names), ['_status', '_statusinfo', '_snapshot_ts']);
 $m->names = [crc32('StatusFlag') => 'Status', crc32('StatusInfo') => 'Status-Info', crc32('SnapshotReady') => 'Mein Name'];
 $m->ApplyChanges();
