@@ -1,0 +1,86 @@
+{
+    "intro": [
+        {
+            "type": "Label",
+            "caption": "1. Lesen: Rohwert aus einer vorhandenen Symcon-Variable holen.\n2. Prüfen: Ist der Rohwert plausibel?\n3. Umrechnen: Formel anwenden, zum Beispiel für Einheit oder Vorzeichen.\n4. Schreiben: Ergebnis in die Ausgabevariable schreiben."
+        }
+    ],
+    "run": [
+        {
+            "type": "Label",
+            "caption": "Aktualisiert sich eine Quellvariable, verarbeitet der Collector sie sofort. Aktualisierungen innerhalb einer Viertelsekunde fasst er zu einem Lauf zusammen."
+        },
+        {
+            "type": "NumberSpinner",
+            "name": "PollInterval",
+            "caption": "Kontroll-Intervall",
+            "suffix": " ms",
+            "minimum": 1000,
+            "width": "600px"
+        },
+        {
+            "type": "Label",
+            "caption": "Spätestens nach dieser Zeit läuft der Collector auch ohne Aktualisierung. Nur so fällt auf, dass eine Quelle nichts mehr liefert. 10000 ms heißt: alle 10 Sekunden."
+        }
+    ],
+    "columns": [
+        {
+            "caption": "Quellvariable",
+            "name": "SourceVarID",
+            "width": "300px",
+            "add": 0,
+            "edit": {
+                "type": "SelectVariable"
+            }
+        },
+        {
+            "caption": "Veraltet nach (s)",
+            "name": "StaleSeconds",
+            "width": "120px",
+            "add": 180
+        }
+    ],
+    "values": [],
+    "dialog": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "2. Datenquelle: Symcon-Variable",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "SelectVariable",
+                    "name": "SourceVarID",
+                    "caption": "Quellvariable",
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Aus dieser Variable kommt der Rohwert. Der Collector liest sie nur, er ändert sie nicht."
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "StaleSeconds",
+                    "caption": "Veraltet nach",
+                    "suffix": " s",
+                    "minimum": 0,
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Wurde die Variable länger nicht aktualisiert, gilt sie als ausgefallen. 0 schaltet diese Prüfung ab, sinnvoll bei Quellen, die nur bei Änderung senden."
+                }
+            ]
+        }
+    ],
+    "config": [
+        {
+            "type": "Label",
+            "caption": "Quellvariablen sind über ihre ID gespeichert. Auf einem anderen System nach dem Import neu auswählen."
+        },
+        {
+            "type": "Label",
+            "caption": "Auch die Exportdatei eines CollectorModBus (früher ModBusCollector) lässt sich laden. Übernommen werden daraus nur die Zeilen mit Symcon-Variable als Quelle."
+        }
+    ],
+    "monitoring": []
+}

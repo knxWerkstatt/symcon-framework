@@ -1,6 +1,6 @@
 {
     "id": "{663B124C-E694-47B1-A0FA-8262952A7D05}",
-    "name": "ModBus Collector",
+    "name": "CollectorModBus",
     "type": 3,
     "vendor": "KNX Werkstatt",
     "aliases": [

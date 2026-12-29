@@ -1,0 +1,375 @@
+{
+    "elements": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "So arbeitet der Collector",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Für jeden Wert durchläuft der Collector in jedem Lauf vier Schritte:"
+                },
+                {
+                    "insert": "intro"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Dazu kommen drei Variablen für den ganzen Collector:",
+                    "bold": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "_status: OK (grün), Warnung (gelb, ein optionaler Wert ist gestört), Fehler (rot, ein Pflicht-Wert ist gestört).\n_statusinfo: Klartext, welche Quelle gestört ist und seit wann.\n_snapshot_ts: Zeitpunkt des letzten vollständigen Laufs, wird immer als Letztes geschrieben."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Ist ein Wert nicht lesbar oder nicht auswertbar, bleibt der alte Wert stehen und der Status meldet die Störung."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "",
+            "items": [
+                {
+                    "type": "Label",
+                    "name": "TestModeHint",
+                    "caption": "TESTMODUS AN: Der automatische Lauf ist außer Kraft. Ausschalten unten im Bereich Test.",
+                    "bold": true,
+                    "color": 12597547,
+                    "visible": false
+                },
+                {
+                    "insert": "run"
+                }
+            ],
+            "name": "PanelConnection"
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Überwachung und Protokoll",
+            "items": [
+                {
+                    "type": "Select",
+                    "name": "LogLevel",
+                    "caption": "Protokollierung",
+                    "options": [
+                        {
+                            "caption": "Aus",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Fehler: nur Störungen in die Meldungsliste",
+                            "value": 1
+                        },
+                        {
+                            "caption": "Info: auch behobene Störungen",
+                            "value": 2
+                        },
+                        {
+                            "caption": "Debug: zusätzlich jeden Schritt ins Debug-Fenster",
+                            "value": 3
+                        }
+                    ],
+                    "width": "600px"
+                },
+                {
+                    "insert": "monitoring"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Werte",
+            "expanded": true,
+            "items": [
+                {
+                    "insert": "values"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Eine Zeile je Wert. Erklärungen zu den Feldern stehen im Dialog beim Hinzufügen oder Bearbeiten."
+                },
+                {
+                    "type": "List",
+                    "name": "Registers",
+                    "caption": "Werte",
+                    "add": true,
+                    "delete": true,
+                    "rowCount": 8,
+                    "columns": [
+                        {
+                            "caption": "Name",
+                            "name": "Name",
+                            "width": "180px",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "Pflicht",
+                            "name": "Mandatory",
+                            "width": "80px",
+                            "add": true,
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        },
+                        {
+                            "insert": "columns"
+                        },
+                        {
+                            "caption": "Prüfung",
+                            "name": "PruefRegel",
+                            "width": "140px",
+                            "add": "aus",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "keine Prüfung",
+                                        "value": "aus"
+                                    },
+                                    {
+                                        "caption": "Wertebereich",
+                                        "value": "bereich"
+                                    },
+                                    {
+                                        "caption": "erlaubte Werte",
+                                        "value": "wertemenge"
+                                    },
+                                    {
+                                        "caption": "PHP-Bedingung",
+                                        "value": "php_bedingung"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "caption": "Prüf-Parameter",
+                            "name": "PruefParam",
+                            "width": "140px",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "Formel",
+                            "name": "Formel",
+                            "width": "auto",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "Ausgabe",
+                            "name": "Zieltyp",
+                            "width": "150px",
+                            "add": "float",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "Kommazahl (float)",
+                                        "value": "float"
+                                    },
+                                    {
+                                        "caption": "Ganzzahl (int)",
+                                        "value": "int"
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "form": [
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "1. Allgemein",
+                            "expanded": true,
+                            "items": [
+                                {
+                                    "type": "ValidationTextBox",
+                                    "name": "Name",
+                                    "caption": "Name",
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "So heißt die Variable, die der Collector für diesen Wert anlegt. Jeder Name darf nur einmal vorkommen."
+                                },
+                                {
+                                    "type": "CheckBox",
+                                    "name": "Mandatory",
+                                    "caption": "Pflicht-Wert"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "An: Ein Ausfall setzt den Status auf Fehler (rot). Aus: nur auf Warnung (gelb)."
+                                }
+                            ]
+                        },
+                        {
+                            "insert": "dialog"
+                        },
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "3. Prüfung des Rohwerts",
+                            "expanded": true,
+                            "items": [
+                                {
+                                    "type": "Select",
+                                    "name": "PruefRegel",
+                                    "caption": "Prüfung",
+                                    "options": [
+                                        {
+                                            "caption": "keine Prüfung",
+                                            "value": "aus"
+                                        },
+                                        {
+                                            "caption": "Wertebereich",
+                                            "value": "bereich"
+                                        },
+                                        {
+                                            "caption": "erlaubte Werte",
+                                            "value": "wertemenge"
+                                        },
+                                        {
+                                            "caption": "PHP-Bedingung",
+                                            "value": "php_bedingung"
+                                        }
+                                    ],
+                                    "width": "600px",
+                                    "onChange": "{{PREFIX}}_UIRuleChanged($id, $PruefRegel);"
+                                },
+                                {
+                                    "type": "ValidationTextBox",
+                                    "name": "PruefParam",
+                                    "caption": "Prüf-Parameter",
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "",
+                                    "name": "PruefHint"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "4. Umrechnung und Ausgabe",
+                            "expanded": true,
+                            "items": [
+                                {
+                                    "type": "ValidationTextBox",
+                                    "name": "Formel",
+                                    "caption": "Formel (PHP), leer = Rohwert übernehmen",
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "$v steht für den Rohwert. Beispiele: $v / 10 bei einer Nachkommastelle, ($v - 32768) / 1000 bei Offset und Umrechnung von W in kW."
+                                },
+                                {
+                                    "type": "Select",
+                                    "name": "Zieltyp",
+                                    "caption": "Typ der Ausgabevariable",
+                                    "options": [
+                                        {
+                                            "caption": "Kommazahl (float)",
+                                            "value": "float"
+                                        },
+                                        {
+                                            "caption": "Ganzzahl (int)",
+                                            "value": "int"
+                                        }
+                                    ],
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "Achtung: Wird der Typ später geändert, legt Symcon die Variable neu an und ihre bisherigen Daten gehen verloren."
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "actions": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "Test",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "Label",
+                    "name": "TestModeState",
+                    "caption": "",
+                    "bold": true
+                },
+                {
+                    "type": "Button",
+                    "name": "TestModeButton",
+                    "caption": "Testmodus",
+                    "width": "600px",
+                    "onClick": ""
+                },
+                {
+                    "type": "Label",
+                    "caption": "Im Testmodus einrichten und prüfen, bis alles läuft, dann den Testmodus beenden. Solange er an ist, werden keine Werte geschrieben und _status steht auf STALE. Neue Instanzen starten im Testmodus."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Liest alle Werte einmal und protokolliert jeden Schritt. Es wird nichts geschrieben. Geänderte Einstellungen vorher übernehmen."
+                },
+                {
+                    "type": "Button",
+                    "caption": "Werte jetzt lesen",
+                    "onClick": "{{PREFIX}}_TestRead($id);"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Noch kein Test gelaufen.",
+                    "name": "TestResult"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Config sichern und laden",
+            "items": [
+                {
+                    "type": "Button",
+                    "caption": "Config exportieren (JSON)",
+                    "download": "{{MODULE}}_Config.json",
+                    "onClick": "echo {{PREFIX}}_ExportConfig($id);"
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "SelectFile",
+                            "name": "ImportFile",
+                            "caption": "Exportdatei",
+                            "extensions": ".json",
+                            "width": "420px"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Config importieren",
+                            "confirm": "Die Datei ersetzt die komplette Config. Variablen von Werten, die nicht in der Datei stehen, werden samt Inhalt entfernt. Fortfahren?",
+                            "onClick": "{{PREFIX}}_ImportConfig($id, $ImportFile);"
+                        }
+                    ]
+                },
+                {
+                    "insert": "config"
+                }
+            ]
+        }
+    ],
+    "status": []
+}
