@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/CollectorLogic.php';
+
 /**
  * Hannes Hacker - KNX Werkstatt
- * ModBus Collector - Geraetemodul (Variablenanlage; Stufen 1-4 noch Stub)
- * Version: v2
- * Erstellt: 29.12.2026, 00:15
+ * ModBus Collector - Geraetemodul (Stufen 2-4 verdrahtet; Stufe 1 Lesen noch Stub)
+ * Version: v3
+ * Erstellt: 29.12.2026, 09:19
  *
  * Siehe Feinkonzept v3 (EMS_Collector_Feinkonzept.md):
  * Stufen 1-4 je Register, Register-Qualitaet intern, Geraete-Status-Aggregat
@@ -17,6 +19,9 @@ class ModBusCollector extends IPSModule
 {
     // GUID des ModBus-Gateway-Splitters (Parent), zum automatischen Verbinden
     private const GATEWAY_GUID = '{A5F663AB-C400-4FE5-B207-4D67CC030564}';
+
+    // Idents der eigenen Variablen, fuer Register gesperrt
+    private const RESERVED_IDENTS = ['StatusFlag', 'StatusInfo', 'SnapshotReady'];
 
     public function Create(): void
     {
@@ -34,7 +39,7 @@ class ModBusCollector extends IPSModule
         // Registerliste als JSON-Array (Schema siehe form.json / Feinkonzept)
         $this->RegisterPropertyString('Registers', '[]');
 
-        // Interner State: last_ok_ts je Quelle
+        // Interner State je Quelle: last_ok_ts und letzte Qualitaet
         $this->RegisterAttributeString('State', '{}');
 
         // Timer fuer den zyklischen Lauf
@@ -73,12 +78,54 @@ class ModBusCollector extends IPSModule
         // TODO: ggf. Aktionen behandeln
     }
 
-    /** Zyklischer Lauf (Timer). STUB - noch ohne Modbus-Logik. */
+    /**
+     * Zyklischer Lauf (Timer): je Register Stufe 1 lesen -> 2 pruefen -> 3 normieren
+     * -> 4 schreiben, danach Geraete-Status, State und als Letztes der Snapshot-Marker.
+     */
     public function Collect(): void
     {
-        // Ablauf je Register: Stufe 1 lesen -> 2 pruefen -> 3 normieren -> 4 schreiben,
-        // danach Geraete-Status-Rollup, zuletzt Snapshot-Marker.
-        $this->SendDebug('Collect', 'STUB-Lauf (keine Logik)', 0);
+        $now = time();
+        $oldState = json_decode($this->ReadAttributeString('State'), true);
+        if (!is_array($oldState)) {
+            $oldState = [];
+        }
+        $state = []; // neu aufgebaut, entfallene Register fallen damit heraus
+        $items = [];
+
+        foreach ($this->loadRegisters() as $reg) {
+            $name = $reg['Name'];
+            $ident = $reg['Ident'];
+
+            if ($reg['Conflict']) {
+                // Name nicht eindeutig: nichts schreiben, aber im Geraete-Status sichtbar machen
+                $items[] = [
+                    'quality'   => CollectorLogic::Q_INVALID,
+                    'mandatory' => $reg['Mandatory'],
+                    'text'      => $name . ' Name doppelt oder reserviert',
+                ];
+                continue;
+            }
+
+            [$quality, $value] = $this->processRegister($reg);
+            if ($value !== null) {
+                $this->SetValue($ident, $value);
+            }
+
+            $lastOk = $quality === CollectorLogic::Q_OK ? $now : (int) ($oldState[$ident]['last_ok_ts'] ?? 0);
+            $text = $name . ' ' . $this->qualityText($quality, $lastOk, $now);
+            $this->logQualityChange($oldState[$ident]['quality'] ?? null, $quality, $text);
+
+            $state[$ident] = ['last_ok_ts' => $lastOk, 'quality' => $quality];
+            $items[] = ['quality' => $quality, 'mandatory' => $reg['Mandatory'], 'text' => $text];
+        }
+
+        $flag = CollectorLogic::rollupStatus($items);
+        $this->SetValue('StatusFlag', $flag);
+        $this->SetValue('StatusInfo', $this->buildInfo($flag, $items, $now));
+        $this->WriteAttributeString('State', json_encode($state));
+
+        // Kohaerenzgrenze fuer Konsumenten: immer der letzte Schreibvorgang des Laufs
+        $this->SetValue('SnapshotReady', $now);
     }
 
     /** "Werte jetzt lesen": Einmal-Lauf, Ergebnis ins Form-Feld. STUB. */
@@ -123,42 +170,65 @@ class ModBusCollector extends IPSModule
         }
     }
 
-    /** Status-Flag (int, Profil) und Status-Info (string) anlegen. */
+    /** Status-Flag (int, Profil), Status-Info (string) und Snapshot-Marker (int) anlegen. */
     private function ensureStatusVariables(): void
     {
         $this->RegisterVariableInteger('StatusFlag', 'Status', 'MBC.DeviceStatus', 10);
         $this->RegisterVariableString('StatusInfo', 'Status-Info', '', 11);
+        $this->RegisterVariableInteger('SnapshotReady', 'Snapshot', '~UnixTimestamp', 12);
     }
 
     /** Wert-Variable je Register anlegen (Typ aus Zieltyp), entfallene entfernen. */
     private function applyRegisterVariables(): void
     {
-        $registers = json_decode($this->ReadPropertyString('Registers'), true);
-        if (!is_array($registers)) {
-            $registers = [];
-        }
-
-        $keep = ['StatusFlag', 'StatusInfo'];
+        $keep = self::RESERVED_IDENTS;
         $position = 20;
 
-        foreach ($registers as $reg) {
-            $sourceName = (string) ($reg['Name'] ?? '');
-            if ($sourceName === '') {
+        foreach ($this->loadRegisters() as $reg) {
+            if ($reg['Conflict']) {
                 continue;
             }
-            $ident = $this->identFromName($sourceName);
+            $ident = $reg['Ident'];
             $keep[] = $ident;
 
             $zieltyp = (string) ($reg['Zieltyp'] ?? 'float');
             if ($zieltyp === 'int') {
-                $this->RegisterVariableInteger($ident, $sourceName, '', $position);
+                $this->RegisterVariableInteger($ident, $reg['Name'], '', $position);
             } else {
-                $this->RegisterVariableFloat($ident, $sourceName, '', $position);
+                $this->RegisterVariableFloat($ident, $reg['Name'], '', $position);
             }
             $position++;
         }
 
         $this->removeOrphanVariables($keep);
+    }
+
+    /**
+     * Registerliste aus der Config, ergaenzt um Ident, Mandatory (bool) und Conflict.
+     * Conflict = Ident schon vergeben oder reserviert; das erste Register behaelt ihn.
+     */
+    private function loadRegisters(): array
+    {
+        $registers = json_decode($this->ReadPropertyString('Registers'), true);
+        if (!is_array($registers)) {
+            return [];
+        }
+        $result = [];
+        $used = self::RESERVED_IDENTS;
+        foreach ($registers as $reg) {
+            $name = (string) ($reg['Name'] ?? '');
+            if ($name === '') {
+                continue;
+            }
+            $ident = $this->identFromName($name);
+            $reg['Name'] = $name;
+            $reg['Ident'] = $ident;
+            $reg['Mandatory'] = (bool) ($reg['Mandatory'] ?? true);
+            $reg['Conflict'] = in_array($ident, $used, true);
+            $used[] = $ident;
+            $result[] = $reg;
+        }
+        return $result;
     }
 
     /** Aus einem Registernamen einen gueltigen Symcon-Ident bilden. */
@@ -187,39 +257,104 @@ class ModBusCollector extends IPSModule
         }
     }
 
-    /** Stufe 1: Register lesen (modbus: SendDataToParent + Decode / ips_variable: GetValue). STUB. */
-    private function readRegister(array $reg)
+    /**
+     * Stufen 1-3 fuer ein Register. Rueckgabe [Qualitaet, Ausgabewert|null].
+     * null = nichts schreiben, der alte Wert bleibt stehen (STALE, INVALID).
+     * OUT_OF_RANGE wird geschrieben: der Collector meldet, er unterdrueckt nicht.
+     */
+    private function processRegister(array $reg): array
+    {
+        $raw = $this->readRegister($reg);
+        $stale = $raw === null;
+        $check = $stale ? CollectorLogic::Q_STALE : CollectorLogic::checkStufe2($raw, $reg);
+        $quality = CollectorLogic::deriveQuality($stale, $check);
+
+        $value = null;
+        if ($quality === CollectorLogic::Q_OK || $quality === CollectorLogic::Q_OUT_OF_RANGE) {
+            $norm = CollectorLogic::applyFormula($raw, (string) ($reg['Formel'] ?? ''), (string) ($reg['Zieltyp'] ?? 'float'));
+            if ($norm['ok']) {
+                $value = $norm['value'];
+            } else {
+                $quality = CollectorLogic::Q_INVALID;
+            }
+        }
+
+        if ($this->ReadPropertyInteger('LogLevel') >= 3) {
+            $this->SendDebug($reg['Name'], sprintf('roh=%s qualitaet=%d wert=%s', var_export($raw, true), $quality, var_export($value, true)), 0);
+        }
+        return [$quality, $value];
+    }
+
+    /**
+     * Stufe 1: Register lesen (modbus: SendDataToParent + Decode / ips_variable: GetValue).
+     * null = kein frischer Read. STUB: liest noch nicht, daher immer null.
+     * protected, damit Tests Rohwerte einspeisen koennen.
+     */
+    protected function readRegister(array $reg)
     {
         return null;
     }
 
-    /** Stufe 2: Rohwert pruefen -> Qualitaet. STUB (liefert OK). */
-    private function checkStufe2($raw, array $reg): int
+    /** Qualitaet als Text fuer Status-Info und Meldungsliste. */
+    private function qualityText(int $quality, int $lastOk, int $now): string
     {
-        return 1;
+        switch ($quality) {
+            case CollectorLogic::Q_OK:
+                return 'OK';
+            case CollectorLogic::Q_STALE:
+                $text = 'keine Daten';
+                break;
+            case CollectorLogic::Q_OUT_OF_RANGE:
+                $text = 'außerhalb Plausibilität';
+                break;
+            default:
+                $text = 'nicht auswertbar';
+        }
+        if ($lastOk === 0) {
+            return $text . ' (noch nie OK)';
+        }
+        $sameDay = date('Ymd', $lastOk) === date('Ymd', $now);
+        return $text . ' seit ' . date($sameDay ? 'H:i' : 'd.m. H:i', $lastOk);
     }
 
-    /** Stufe 3: PHP-Formel + Cast. STUB (gibt Rohwert zurueck). */
-    private function normalize($raw, array $reg)
+    /** Meldungsliste nur bei Wechsel OK <-> gestoert, nicht in jedem Lauf. */
+    private function logQualityChange(?int $old, int $new, string $text): void
     {
-        return $raw;
+        $isOk = $new === CollectorLogic::Q_OK;
+        $wasOk = $old === null || $old === CollectorLogic::Q_OK; // erster Lauf: OK ist kein Ereignis
+        if ($isOk === $wasOk) {
+            return;
+        }
+        $level = $this->ReadPropertyInteger('LogLevel');
+        if (!$isOk && $level >= 1) {
+            $this->LogMessage($text, KL_WARNING);
+        } elseif ($isOk && $level >= 2) {
+            $this->LogMessage($text, KL_NOTIFY);
+        }
     }
 
-    /** Register-Qualitaet ableiten: STALE->OUT_OF_RANGE->OK->INVALID. STUB. */
-    private function deriveQuality(): int
+    /** Menschenlesbarer Info-Text: gestoerte Quellen, Pflicht-Register zuerst. */
+    private function buildInfo(int $flag, array $items, int $now): string
     {
-        return 0;
-    }
-
-    /** Geraete-Status-Rollup aus Register-Qualitaeten + mandatory. STUB. */
-    private function rollupStatus(array $qualities, array $mandatory): int
-    {
-        return 0;
-    }
-
-    /** Menschenlesbaren Info-Text bauen. STUB. */
-    private function buildInfo(int $flag): string
-    {
-        return '';
+        if (count($items) === 0) {
+            return 'Keine Register konfiguriert';
+        }
+        if ($flag === CollectorLogic::S_OK) {
+            return 'OK: alle Quellen frisch (' . date('H:i:s', $now) . ')';
+        }
+        $mandatory = [];
+        $optional = [];
+        foreach ($items as $item) {
+            if ($item['quality'] === CollectorLogic::Q_OK) {
+                continue;
+            }
+            if ($item['mandatory']) {
+                $mandatory[] = $item['text'];
+            } else {
+                $optional[] = $item['text'] . ' (optional)';
+            }
+        }
+        $label = $flag === CollectorLogic::S_ERROR ? 'Fehler' : 'Warnung';
+        return $label . ': ' . implode('; ', array_merge($mandatory, $optional));
     }
 }
