@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * CollectorLogic - reine Pruef-/Normier-/Rollup-Logik des ModBus Collectors
- * Version: v3
- * Erstellt: 29.12.2026, 09:28
+ * Version: v4
+ * Erstellt: 29.12.2026, 10:37
  * v3: Decode der Modbus-Antwort (Stufe 1)
  * v2: nicht endliche Ergebnisse (NaN/INF) sind INVALID
  *
@@ -33,6 +33,15 @@ class CollectorLogic
     // Registeranzahl (16-bit-Worte) je Datentyp
     private const WORDS = ['UINT16' => 1, 'INT16' => 1, 'UINT32' => 2, 'INT32' => 2, 'FLOAT32' => 2];
 
+    /** Benoetigte Registeranzahl eines Datentyps; unbekannter Typ -> UnexpectedValueException. */
+    public static function wordCount(string $dataType): int
+    {
+        if (!isset(self::WORDS[$dataType])) {
+            throw new \UnexpectedValueException('Datentyp unbekannt: ' . $dataType);
+        }
+        return self::WORDS[$dataType];
+    }
+
     /**
      * Stufe 1, Decode: Antwort des ModBus-Gateways (FC, Byte-Count, Daten) in einen Rohwert wandeln.
      * $byteOrder: big|little (Bytes im Wort), $wordOrder: hilo|lohi (Worte bei 32 bit).
@@ -41,14 +50,11 @@ class CollectorLogic
      */
     public static function decodeResponse(string $response, string $dataType, string $byteOrder = 'big', string $wordOrder = 'hilo')
     {
-        if (!isset(self::WORDS[$dataType])) {
-            throw new \UnexpectedValueException('Datentyp unbekannt: ' . $dataType);
-        }
+        $need = 2 * self::wordCount($dataType);
         if (strlen($response) < 2 || (ord($response[0]) & 0x80) !== 0) {
             throw new \UnexpectedValueException('keine gueltige Modbus-Antwort: ' . bin2hex($response));
         }
         $data = substr($response, 2);
-        $need = 2 * self::WORDS[$dataType];
         if (strlen($data) !== ord($response[1]) || strlen($data) < $need) {
             throw new \UnexpectedValueException('Antwortlaenge passt nicht zu ' . $dataType . ': ' . bin2hex($response));
         }
