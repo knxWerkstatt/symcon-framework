@@ -10,7 +10,7 @@ require_once __DIR__ . '/ModBusDecode.php';
  * Hannes Hacker - KNX Werkstatt
  * CollectorModBus - Collector fuer Modbus-Register (Kind des ModBus-Gateways), Kern in libs/CollectorBase.php
  * Version: v8
- * Erstellt: 29.12.2026, 16:40
+ * Erstellt: 29.12.2026, 16:27
  * v8: hiess bis v7 ModBusCollector (gleiche GUID, gleicher Prefix). Kern nach libs verschoben.
  *     Symcon-Variablen als Quelle verarbeitet jetzt CollectorCommon; vorhandene Zeilen bleiben stehen und werden gemeldet.
  */

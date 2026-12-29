@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Hannes Hacker - KNX Werkstatt
  * CollectorLogic - reine Pruef-/Normier-/Rollup-Logik, gemeinsamer Kern aller Collector-Module
  * Version: v6
- * Erstellt: 29.12.2026, 16:40
+ * Erstellt: 29.12.2026, 16:27
  * v6: liegt in libs, Decode der Modbus-Antwort ist jetzt in CollectorModBus/ModBusDecode.php
  * v2: nicht endliche Ergebnisse (NaN/INF) sind INVALID
  *

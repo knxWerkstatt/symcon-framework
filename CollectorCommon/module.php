@@ -10,7 +10,7 @@ require_once __DIR__ . '/JsonPath.php';
  * Hannes Hacker - KNX Werkstatt
  * CollectorCommon - Collector fuer vorhandene Symcon-Variablen, ohne Gateway. Kern in libs/CollectorBase.php
  * Version: v2
- * Erstellt: 29.12.2026, 17:05
+ * Erstellt: 29.12.2026, 16:31
  * v2: Werte aus JSON-Texten ueber einen Pfad je Zeile, Auswahl im Formular
  *
  * Laeuft bei jeder Aktualisierung einer Quellvariable und zusaetzlich im Kontroll-Intervall. Ohne das

@@ -1,6 +1,6 @@
 # Symcon AddOns
 
-v7 · 29.12.2026, 17:05 · Hannes Hacker - KNX Werkstatt
+v7 · 29.12.2026, 16:31 · Hannes Hacker - KNX Werkstatt
 
 Wiederverwendbare AddOns für IP-Symcon (KNX Werkstatt). Installation über Module Control mit der URL dieses Repos.
 
