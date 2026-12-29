@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * Zyklustest ModBusCollector::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
- * Version: v1
- * Erstellt: 29.12.2026, 09:19
+ * Version: v2
+ * Erstellt: 29.12.2026, 09:28
  *
  * Aufruf:  php tests/test_collector_module.php
  */
@@ -31,7 +31,14 @@ function check(string $msg, $got, $exp): void
 class CollectorProbe extends ModBusCollector
 {
     public array $raw = [];
-    protected function readRegister(array $reg) { return $this->raw[$reg['Name']] ?? null; }
+    protected function readRegister(array $reg)
+    {
+        $raw = $this->raw[$reg['Name']] ?? null;
+        // Antwort-Bytes laufen durch den echten Decode
+        return isset($reg['DataType']) && $raw !== null
+            ? CollectorLogic::decodeResponse($raw, $reg['DataType'], $this->props['ByteOrder'], $this->props['WordOrder'])
+            : $raw;
+    }
     public function info(): string { return $this->vars['StatusInfo']['value']; }
     public function flag(): int { return $this->vars['StatusFlag']['value']; }
 }
@@ -112,6 +119,18 @@ $m->raw = ['X' => 5];
 $m->Collect();
 check('formelfehler: Status Fehler', $m->flag(), CollectorLogic::S_ERROR);
 check('formelfehler: nicht geschrieben', in_array('X', $m->writes, true), false);
+
+// ---- Decode im Zyklus: Bytes -> Wert, kaputte Antwort -> nicht auswertbar ----
+$m = make('CollectorProbe', [['Name' => 'P', 'Mandatory' => true, 'DataType' => 'INT32', 'Formel' => '$v / 1000', 'Zieltyp' => 'float']]);
+$m->raw = ['P' => hex2bin('0304fffff830')];
+$m->Collect();
+check('decode-zyklus: Wert', $m->vars['P']['value'], -2.0);
+check('decode-zyklus: Status', $m->flag(), CollectorLogic::S_OK);
+$m->raw = ['P' => hex2bin('0302f830')];
+$m->Collect();
+check('decode-fehler: Status Fehler', $m->flag(), CollectorLogic::S_ERROR);
+check('decode-fehler: Info', strpos($m->info(), 'Fehler: P nicht auswertbar seit '), 0);
+check('decode-fehler: alter Wert bleibt', $m->vars['P']['value'], -2.0);
 
 // ---- Namenskonflikte: nie still gruen ----
 $m = make('CollectorProbe', [['Name' => 'A B', 'Mandatory' => true], ['Name' => 'A_B', 'Mandatory' => true], ['Name' => 'StatusFlag', 'Mandatory' => false]]);

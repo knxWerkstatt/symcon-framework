@@ -7,8 +7,8 @@ require_once __DIR__ . '/CollectorLogic.php';
 /**
  * Hannes Hacker - KNX Werkstatt
  * ModBus Collector - Geraetemodul (Stufen 2-4 verdrahtet; Stufe 1 Lesen noch Stub)
- * Version: v3
- * Erstellt: 29.12.2026, 09:19
+ * Version: v4
+ * Erstellt: 29.12.2026, 09:28
  *
  * Siehe Feinkonzept v3 (EMS_Collector_Feinkonzept.md):
  * Stufen 1-4 je Register, Register-Qualitaet intern, Geraete-Status-Aggregat
@@ -264,7 +264,15 @@ class ModBusCollector extends IPSModule
      */
     private function processRegister(array $reg): array
     {
-        $raw = $this->readRegister($reg);
+        try {
+            $raw = $this->readRegister($reg);
+        } catch (\UnexpectedValueException $e) {
+            // Antwort kam an, passt aber nicht zum Datentyp
+            if ($this->ReadPropertyInteger('LogLevel') >= 1) {
+                $this->SendDebug($reg['Name'], 'Decode-Fehler: ' . $e->getMessage(), 0);
+            }
+            return [CollectorLogic::Q_INVALID, null];
+        }
         $stale = $raw === null;
         $check = $stale ? CollectorLogic::Q_STALE : CollectorLogic::checkStufe2($raw, $reg);
         $quality = CollectorLogic::deriveQuality($stale, $check);
@@ -287,7 +295,7 @@ class ModBusCollector extends IPSModule
 
     /**
      * Stufe 1: Register lesen (modbus: SendDataToParent + Decode / ips_variable: GetValue).
-     * null = kein frischer Read. STUB: liest noch nicht, daher immer null.
+     * null = kein frischer Read, UnexpectedValueException = Decode-Fehler. STUB: liest noch nicht, daher immer null.
      * protected, damit Tests Rohwerte einspeisen koennen.
      */
     protected function readRegister(array $reg)
