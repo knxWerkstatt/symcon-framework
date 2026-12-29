@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/AddOnVersion.php';
 require_once __DIR__ . '/CollectorLogic.php';
 
 /**
@@ -9,8 +10,9 @@ require_once __DIR__ . '/CollectorLogic.php';
  * CollectorBase - gemeinsamer Kern aller Collector-Module (Zyklus, Pruefung, Umrechnung, Status,
  * Testmodus, Formular, Export/Import). Ein Modul liefert nur seine Quelle: readRegister(), die
  * Konstanten unten und form_source.json mit den quellenspezifischen Formularteilen.
- * Version: v1
- * Erstellt: 29.12.2026, 16:27
+ * Version: v2
+ * Erstellt: 29.12.2026, 16:38
+ * v2: CollectOnce, ein echter Lauf mit Schreiben, auch im Testmodus. Versionszeile oben im Formular
  * v1: aus ModBusCollector/module.php v7 herausgeloest
  *
  * Die oeffentlichen Methoden stehen je Modul mit dessen Prefix bereit (MBC_Collect, COC_Collect ...).
@@ -82,6 +84,8 @@ abstract class CollectorBase extends IPSModule
         // Der Dialog wird je Zeile passend aufgebaut. Das Skript laeuft ausserhalb des Moduls, daher ueber den Prefix.
         $dialog = "return json_decode(" . static::PREFIX . "_UIRegisterForm(\$id, \$Registers['InputType'] ?? '', \$Registers['PruefRegel'] ?? 'aus'), true);";
         self::editFormItem($form['elements'], 'Registers', ['form' => $dialog]);
+        $version = AddOnVersion::line([static::MODULE => static::SOURCE_DIR . '/module.php', 'Kern' => __FILE__]);
+        self::editFormItem($form['elements'], 'VersionInfo', ['caption' => $version]);
         foreach (array_merge($this->testModeFields(), $this->sourceFormFields()) as $name => $values) {
             self::editFormItem($form['elements'], $name, $values);
             self::editFormItem($form['actions'], $name, $values);
@@ -285,18 +289,37 @@ abstract class CollectorBase extends IPSModule
     // Lauf und Tests
     // =========================================================================
 
-    /**
-     * Zyklischer Lauf (Timer): je Register Stufe 1 lesen -> 2 pruefen -> 3 normieren
-     * -> 4 schreiben, danach Geraete-Status, State und als Letztes der Snapshot-Marker.
-     */
+    /** Zyklischer Lauf (Timer), im Testmodus ohne Wirkung. */
     public function Collect(): void
     {
         if ($this->isTestMode()) {
             return;
         }
+        $this->testLog = null;
+        $this->runCycle(false);
+    }
+
+    /**
+     * "Einmal lesen und schreiben": genau ein echter Lauf mit Protokoll, der Testmodus bleibt wie er ist.
+     * Im Testmodus bleibt der Status dabei auf STALE: Es folgt kein weiterer Lauf, ein OK wuerde veralten.
+     */
+    public function CollectOnce(): void
+    {
+        $this->testLog = [];
+        $this->trace('Einzellauf gestartet um ' . date('H:i:s') . '. Werte werden geschrieben.');
+        $this->runCycle(true);
+        $this->trace('');
+        $this->trace(sprintf('Fertig nach %.1f s. _statusinfo: %s', microtime(true) - $this->runStart, $this->GetValue('StatusInfo')));
+    }
+
+    /**
+     * Ein Lauf: je Register Stufe 1 lesen -> 2 pruefen -> 3 normieren
+     * -> 4 schreiben, danach Geraete-Status, State und als Letztes der Snapshot-Marker.
+     */
+    private function runCycle(bool $once): void
+    {
         $now = time();
         $this->runStart = microtime(true);
-        $this->testLog = null;
         $oldState = json_decode($this->ReadAttributeString('State'), true);
         if (!is_array($oldState)) {
             $oldState = [];
@@ -308,8 +331,13 @@ abstract class CollectorBase extends IPSModule
             $name = $reg['Name'];
             $ident = $reg['Ident'];
 
+            if ($once) {
+                $this->trace('');
+                $this->trace($name . ' (' . ($reg['Mandatory'] ? 'Pflicht' : 'optional') . ')');
+            }
             $error = $this->rowError($reg);
             if ($error !== null) {
+                $this->trace('Nicht geschrieben: ' . $error);
                 // nichts schreiben, aber im Geraete-Status sichtbar machen
                 $items[] = [
                     'quality'   => CollectorLogic::Q_INVALID,
@@ -323,6 +351,11 @@ abstract class CollectorBase extends IPSModule
             if ($value !== null) {
                 $this->SetValue($ident, $value);
             }
+            if ($once) {
+                $this->trace($value === null
+                    ? 'Nicht geschrieben: ' . $this->qualityLabel($quality) . ', der alte Wert bleibt stehen'
+                    : 'Geschrieben: ' . $value . ' (' . $this->qualityLabel($quality) . ')');
+            }
 
             $lastOk = $quality === CollectorLogic::Q_OK ? $now : (int) ($oldState[$ident]['last_ok_ts'] ?? 0);
             $text = $name . ' ' . $this->qualityText($quality, $lastOk, $now);
@@ -332,12 +365,17 @@ abstract class CollectorBase extends IPSModule
             $items[] = ['quality' => $quality, 'mandatory' => $reg['Mandatory'], 'text' => $text];
         }
 
-        if ($this->isTestMode()) {
+        if ($this->isTestMode() && !$once) {
             return; // waehrend des Laufs eingeschaltet: Status nicht mehr ueberschreiben
         }
         $flag = CollectorLogic::rollupStatus($items);
+        $info = $this->buildInfo($flag, $items, $now);
+        if ($this->isTestMode()) {
+            $flag = CollectorLogic::S_STALE;
+            $info = 'Testmodus, Einzellauf um ' . date('H:i:s', $now) . ': ' . $info;
+        }
         $this->SetValue('StatusFlag', $flag);
-        $this->SetValue('StatusInfo', $this->buildInfo($flag, $items, $now));
+        $this->SetValue('StatusInfo', $info);
         $this->WriteAttributeString('State', json_encode($state));
 
         // Kohaerenzgrenze fuer Konsumenten: immer der letzte Schreibvorgang des Laufs

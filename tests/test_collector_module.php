@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * Zyklustest CollectorModBus::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
- * Version: v7
- * Erstellt: 29.12.2026, 16:31
+ * Version: v8
+ * Erstellt: 29.12.2026, 16:38
  *
  * Aufruf:  php tests/test_collector_module.php
  */
@@ -271,6 +271,8 @@ foreach (['CollectorModBus' => 'MBC', 'CollectorCommon' => 'COC'] as $class => $
         check("formular $class: $method ist öffentlich", (new ReflectionMethod($class, $method))->isPublic(), true);
     }
     $form = json_decode($json, true);
+    check("formular $class: Version ganz oben", preg_match("/^$class v\\d+ · [\\d.]+, [\\d:]+ · Kern v\\d+ · [\\d.]+, [\\d:]+ · Symcon AddOns [\\d.]+, Build \\d+$/u", $form['elements'][0]['caption']), 1);
+    if ($class === 'CollectorModBus') { echo $form['elements'][0]['caption'], "\n"; }
     $formCommon = $form; // zuletzt CollectorCommon
     foreach (array_keys($m->props) as $property) {
         check("formular $class: Feld $property", $find($form['elements'], $property) !== null, true);
@@ -412,12 +414,23 @@ $m->Collect();
 check('testmodus: Zyklus schreibt nichts', $m->vars['A']['value'], 0.0);
 $m->TestRead();
 check('testmodus: manuell lesen geht', strpos($m->form['TestResult']['caption'], 'Ergebnis: OK, Ausgabewert 5') !== false, true);
+$m->CollectOnce();
+check('einzellauf: Wert geschrieben, Marker zuletzt', [$m->vars['A']['value'], end($m->writes)], [5.0, 'SnapshotReady']);
+check('einzellauf: Status bleibt STALE, Info zeigt Ergebnis', [$m->flag(), preg_match('/^Testmodus, Einzellauf um [\d:]+: OK: alle Quellen frisch/', $m->info())], [CollectorLogic::S_STALE, 1]);
+check('einzellauf: Testmodus und Timer unverändert', [$m->attributes['TestMode'], $m->timers['Collect']], [1, 0]);
+check('einzellauf: Protokoll', strpos($m->form['TestResult']['caption'], "A (Pflicht)\n") !== false && strpos($m->form['TestResult']['caption'], 'Geschrieben: 5 (OK)') !== false, true);
 $form = json_decode($m->GetConfigurationForm(), true);
 check('testmodus: Anzeige bei Verbindung', [$find($form['elements'], 'TestModeHint')['visible'], $find($form['elements'], 'PanelConnection')['caption']], [true, 'Verbindung (🔴 TESTMODUS AN)']);
 check('testmodus: Button beendet', $find($form['actions'], 'TestModeButton')['onClick'], 'MBC_SetTestMode($id, false);');
 $m->SetTestMode(false);
 check('testmodus: aus, Timer laeuft', $m->timers['Collect'], 2000);
 check('testmodus: aus, Anzeige weg', [$m->form['TestModeHint']['visible'], $m->form['PanelConnection']['caption']], [false, 'Verbindung']);
+$m->Collect();
+unset($m->raw['A']);
+$m->CollectOnce();
+check('einzellauf ohne Testmodus: normaler Status', $m->flag(), CollectorLogic::S_ERROR);
+check('einzellauf: Ausfall im Protokoll', strpos($m->form['TestResult']['caption'], 'Nicht geschrieben: keine Daten, der alte Wert bleibt stehen') !== false, true);
+$m->raw = ['A' => 5];
 $m->Collect();
 check('testmodus: aus, Status OK', $m->flag(), CollectorLogic::S_OK);
 $m->SetTestMode(true);
