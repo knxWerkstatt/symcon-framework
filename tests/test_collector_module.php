@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Hannes Hacker - KNX Werkstatt
  * Zyklustest CollectorModBus::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
  * Version: v7
- * Erstellt: 29.12.2026, 16:40
+ * Erstellt: 29.12.2026, 17:05
  *
  * Aufruf:  php tests/test_collector_module.php
  */
@@ -271,6 +271,7 @@ foreach (['CollectorModBus' => 'MBC', 'CollectorCommon' => 'COC'] as $class => $
         check("formular $class: $method ist öffentlich", (new ReflectionMethod($class, $method))->isPublic(), true);
     }
     $form = json_decode($json, true);
+    $formCommon = $form; // zuletzt CollectorCommon
     foreach (array_keys($m->props) as $property) {
         check("formular $class: Feld $property", $find($form['elements'], $property) !== null, true);
     }
@@ -332,6 +333,72 @@ check('common: Testmodus bleibt aus', $m->timers['Collect'], 0);
 $m->props['Registers'] = '[]';
 $m->ApplyChanges();
 check('common: Anmeldung entfernt', $m->messages, []);
+
+// ---- CollectorCommon: Werte aus JSON ----
+$full = '{"method":"NotifyStatus","params":{"switch:0":{"apower":230.5,"output":true,"temp":null},"a.b":[1,{"x":"on"}]}}';
+check('json: Pfade', JsonPath::all($full), ['method' => 'NotifyStatus', 'params.switch:0.apower' => 230.5, 'params.switch:0.output' => true, 'params.a\\.b.0' => 1, 'params.a\\.b.1.x' => 'on']);
+foreach (JsonPath::all($full) as $path => $value) {
+    check("json: gefundener Pfad $path ist lesbar", JsonPath::read($full, $path), $value);
+}
+foreach (['params.switch:0', 'params.fehlt', 'params.switch:0.temp', 'method.x', ''] as $path) {
+    check("json: kein Einzelwert $path", JsonPath::read($full, $path), null);
+}
+check('json: kein JSON', [JsonPath::read('online', 'a'), JsonPath::all('21.5')], [null, []]);
+
+$GLOBALS['IPS_VARS'] = [601 => ['value' => $full, 'updated' => time()], 602 => ['value' => $full, 'updated' => time()], 501 => ['value' => 21.5, 'updated' => time()]];
+$m = make('CollectorCommon', []);
+$m->FindJsonValues(601);
+$rows = json_decode($m->form['JsonValues']['values'], true);
+check('auswahl: alle Werte, nichts angehakt', [count($rows), array_unique(array_column($rows, 'Use'))], [5, [false]]);
+check('auswahl: Wert und Hinweis', [$rows[2]['Value'], $rows[2]['State'], $rows[4]['State']], ['true', '', 'Text, braucht eine Formel']);
+$rows[1]['Use'] = $rows[2]['Use'] = true;
+// Button-Skript so ausfuehren, wie Symcon es tut
+function COC_AddJsonValues(int $id, int $variable, string $rows): void { $GLOBALS['IPS_MODULE']->AddJsonValues($variable, $rows); }
+$script = '';
+array_walk_recursive($formCommon, function ($v, $k) use (&$script) { if ($k === 'onClick' && strpos($v, 'AddJsonValues') !== false) { $script = $v; } });
+$add = function (int $JsonSource, array $JsonValues) use ($script): string { $id = 1; ob_start(); eval($script); return ob_get_clean(); };
+check('auswahl: übernommen', $add(601, $rows), '2 Werte übernommen.');
+check('auswahl: Zeilen', array_map(fn ($r) => [$r['Name'], $r['JsonPath'], $r['Zieltyp']], json_decode($m->props['Registers'], true)),
+    [['params.switch:0.apower', 'params.switch:0.apower', 'float'], ['params.switch:0.output', 'params.switch:0.output', 'int']]);
+check('auswahl: nochmal ändert nichts', $add(601, $rows), 'Nichts übernommen: kein neuer Wert angehakt.');
+$m->FindJsonValues(601);
+check('auswahl: schon übernommen gesperrt', array_column(json_decode($m->form['JsonValues']['values'], true), 'editable'), [true, false, false, true, true]);
+$rows[2]['Use'] = false;
+check('auswahl: zweites gleiches Gerät', $add(602, $rows), '1 Wert übernommen.');
+check('auswahl: Name eindeutig', json_decode($m->props['Registers'], true)[2]['Name'], 'params.switch:0.apower 2');
+$m->FindJsonValues(501);
+check('auswahl: kein JSON', [$m->form['JsonValues']['values'], strpos($m->form['JsonHint']['caption'], 'Kein JSON gefunden')], ['[]', 0]);
+
+$json = fn (string $n, string $path, int $stale) => ['Name' => $n, 'Mandatory' => true, 'SourceVarID' => 601, 'JsonPath' => $path, 'StaleSeconds' => $stale, 'Zieltyp' => 'float'];
+$m = make('CollectorCommon', [$json('P', 'params.switch:0.apower', 180), $json('An', 'params.switch:0.output', 180)]);
+$message = function (string $content) use (&$m): void {
+    $GLOBALS['IPS_VARS'][601] = ['value' => $content, 'updated' => time()];
+    $m->MessageSink(0, 601, VM_UPDATE, [$content, true, '', time()]);
+};
+$message($full);
+// zwei Teilnachrichten vor dem naechsten Lauf: keine darf verloren gehen
+$message('{"params":{"switch:0":{"apower":99}}}');
+$message('{"params":{"switch:0":{"output":false}}}');
+$m->Collect();
+check('json: Teilnachrichten', [$m->vars['P']['value'], $m->vars['An']['value'], $m->vars['StatusFlag']['value']], [99.0, 0.0, CollectorLogic::S_OK]);
+// Alter gilt je Pfad, obwohl die Variable selbst frisch ist
+$seen = json_decode($m->attributes['JsonSeen'], true);
+$seen['601|params.switch:0.apower']['ts'] = time() - 500;
+$m->attributes['JsonSeen'] = json_encode($seen);
+$m->Collect();
+check('json: nur der verstummte Pfad ist gestört', preg_match('/^Fehler: P keine Daten seit \d\d:\d\d$/', $m->vars['StatusInfo']['value']), 1);
+check('json: alter Wert bleibt', $m->vars['P']['value'], 99.0);
+$m->TestRead();
+check('json: Protokoll', strpos($m->form['TestResult']['caption'], 'JSON-Pfad params.switch:0.apower ... FEHLER: seit 500 s nicht aktualisiert') !== false, true);
+$message('online');
+$m->Collect();
+check('json: Nachricht ohne JSON stört den frischen Pfad nicht', strpos($m->vars['StatusInfo']['value'], 'An '), false);
+$m = make('CollectorCommon', [$json('Nie', 'gibt.es.nicht', 0), $json('OhnePfad', '', 0)]);
+$GLOBALS['IPS_VARS'][601]['value'] = $full;
+$m->TestRead();
+foreach (['Pfad in der Nachricht nicht vorhanden, auch früher noch nie', 'Variable enthält JSON, bitte einen JSON-Pfad eintragen'] as $line) {
+    check("json: Protokoll $line", strpos($m->form['TestResult']['caption'], $line) !== false, true);
+}
 
 // ---- Testmodus ----
 $m = new CollectorProbe();

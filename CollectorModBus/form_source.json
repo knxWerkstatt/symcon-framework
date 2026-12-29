@@ -289,5 +289,6 @@
             "name": "ReconnectEnable",
             "caption": "Neu verbinden bei Dauerfehler"
         }
-    ]
+    ],
+    "actions": []
 }

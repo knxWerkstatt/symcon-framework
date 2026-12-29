@@ -540,7 +540,7 @@ abstract class CollectorBase extends IPSModule
     }
 
     /** Aus einem Registernamen einen gueltigen Symcon-Ident bilden. */
-    private function identFromName(string $name): string
+    protected function identFromName(string $name): string
     {
         $ident = preg_replace('/[^A-Za-z0-9_]/', '_', $name);
         if ($ident === '' || !preg_match('/^[A-Za-z_]/', $ident)) {

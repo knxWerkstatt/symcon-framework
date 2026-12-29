@@ -6,8 +6,8 @@ declare(strict_types=1);
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
  * Version: v8
- * Erstellt: 29.12.2026, 16:40
- * v8: GetTimerInterval (CollectorCommon)
+ * Erstellt: 29.12.2026, 17:05
+ * v8: GetTimerInterval, Semaphore, ReloadForm (CollectorCommon)
  * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
  * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector
  */
@@ -44,6 +44,9 @@ function IPS_GetParent(int $id): int { return $GLOBALS['IPS_VARS'][$id]['parent'
 function IPS_GetConfiguration(int $id): string { return json_encode($GLOBALS['IPS_MODULE']->props); }
 function IPS_SetProperty(int $id, string $n, $v) { $GLOBALS['IPS_MODULE']->props[$n] = $v; }
 function IPS_ApplyChanges(int $id) { $GLOBALS['IPS_MODULE']->ApplyChanges(); }
+
+function IPS_SemaphoreEnter(string $n, int $ms): bool { return true; }
+function IPS_SemaphoreLeave(string $n): bool { return true; }
 
 class IPSModule
 {
@@ -115,6 +118,7 @@ class IPSModule
         $this->requests[] = $request;
         return $this->responses[$request['Address']] ?? false;
     }
+    protected function ReloadForm() { $this->form = []; }
     protected function UpdateFormField(string $n, string $p, $v) { $this->form[$n][$p] = $v; }
 }
 
