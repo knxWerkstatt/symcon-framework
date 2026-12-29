@@ -1,6 +1,12 @@
 {
     "elements": [
         {
+            "type": "Label",
+            "name": "VersionInfo",
+            "caption": "",
+            "italic": true
+        },
+        {
             "type": "ExpansionPanel",
             "caption": "So arbeitet der Collector",
             "items": [
@@ -322,7 +328,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Im Testmodus einrichten und prüfen, bis alles läuft, dann den Testmodus beenden. Solange er an ist, werden keine Werte geschrieben und _status steht auf STALE. Neue Instanzen starten im Testmodus."
+                    "caption": "Im Testmodus einrichten und prüfen, bis alles läuft, dann den Testmodus beenden. Solange er an ist, schreibt nur „Einmal lesen und schreiben“ Werte und _status steht auf STALE. Neue Instanzen starten im Testmodus."
                 },
                 {
                     "type": "Label",
@@ -332,6 +338,15 @@
                     "type": "Button",
                     "caption": "Werte jetzt lesen",
                     "onClick": "{{PREFIX}}_TestRead($id);"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Macht genau einen echten Lauf: Die Werte und _snapshot_ts werden geschrieben, auch im Testmodus. _status bleibt im Testmodus auf STALE, das Ergebnis steht in _statusinfo."
+                },
+                {
+                    "type": "Button",
+                    "caption": "Einmal lesen und schreiben",
+                    "onClick": "{{PREFIX}}_CollectOnce($id);"
                 },
                 {
                     "type": "Label",

@@ -5,8 +5,9 @@ declare(strict_types=1);
 /**
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v8
- * Erstellt: 29.12.2026, 16:31
+ * Version: v9
+ * Erstellt: 29.12.2026, 16:38
+ * v9: GetValue der Instanz
  * v8: GetTimerInterval, Semaphore, ReloadForm (CollectorCommon)
  * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
  * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector
@@ -108,6 +109,7 @@ class IPSModule
         $this->vars[$i]['value'] = $v;
         $this->writes[] = $i;
     }
+    protected function GetValue(string $i) { return $this->vars[$i]['value']; }
     protected function SendDebug(string $m, string $d, int $f) {}
     protected function LogMessage(string $t, int $type) { $this->log[] = [$t, $type]; }
     protected function GetIDForIdent(string $i): int { return crc32($i); }
