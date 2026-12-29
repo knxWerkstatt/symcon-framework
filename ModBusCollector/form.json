@@ -49,7 +49,10 @@
                             { "caption": "ips_variable", "value": "ips_variable" }
                         ] } },
                         { "name": "Address", "caption": "Adresse", "width": "90px", "add": 0, "edit": { "type": "NumberSpinner" } },
-                        { "name": "FC", "caption": "FC", "width": "60px", "add": 3, "edit": { "type": "NumberSpinner" } },
+                        { "name": "FC", "caption": "FC", "width": "60px", "add": 3, "edit": { "type": "Select", "options": [
+                            { "caption": "3", "value": 3 },
+                            { "caption": "4", "value": 4 }
+                        ] } },
                         { "name": "Quantity", "caption": "Anz.", "width": "60px", "add": 1, "edit": { "type": "NumberSpinner" } },
                         { "name": "DataType", "caption": "Datentyp", "width": "110px", "add": "UINT16", "edit": { "type": "Select", "options": [
                             { "caption": "UINT16", "value": "UINT16" },
@@ -58,6 +61,8 @@
                             { "caption": "INT32", "value": "INT32" },
                             { "caption": "FLOAT32", "value": "FLOAT32" }
                         ] } },
+                        { "name": "SourceVarID", "caption": "Quellvariable (ips_variable)", "width": "200px", "add": 0, "edit": { "type": "SelectVariable" } },
+                        { "name": "StaleSeconds", "caption": "Veraltet ab (s, 0 = aus)", "width": "150px", "add": 180, "edit": { "type": "NumberSpinner", "minimum": 0 } },
                         { "name": "Mandatory", "caption": "Pflicht", "width": "70px", "add": true, "edit": { "type": "CheckBox" } },
                         { "name": "PruefRegel", "caption": "Pruefung", "width": "130px", "add": "aus", "edit": { "type": "Select", "options": [
                             { "caption": "aus", "value": "aus" },
@@ -78,12 +83,12 @@
     ],
     "actions": [
         { "type": "Button", "caption": "Werte jetzt lesen", "onClick": "MBC_TestRead($id);" },
-        { "type": "Button", "caption": "Config exportieren (JSON)", "onClick": "MBC_ExportConfig($id);" },
+        { "type": "Button", "caption": "Config exportieren (JSON)", "download": "ModBusCollector_Config.json", "onClick": "echo MBC_ExportConfig($id);" },
         {
             "type": "RowLayout",
             "items": [
-                { "type": "ValidationTextBox", "name": "ImportJson", "caption": "Import JSON", "width": "420px" },
-                { "type": "Button", "caption": "Config importieren", "onClick": "MBC_ImportConfig($id, $ImportJson);" }
+                { "type": "SelectFile", "name": "ImportFile", "caption": "Exportdatei", "extensions": ".json", "width": "420px" },
+                { "type": "Button", "caption": "Config importieren", "confirm": "Die Datei ersetzt die komplette Config. Variablen von Registern, die nicht in der Datei stehen, werden samt Inhalt entfernt. Fortfahren?", "onClick": "MBC_ImportConfig($id, $ImportFile);" }
             ]
         },
         { "type": "Label", "caption": "Letztes Testergebnis:" },
