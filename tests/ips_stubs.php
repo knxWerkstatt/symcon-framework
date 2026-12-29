@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
  * Version: v8
- * Erstellt: 29.12.2026, 17:05
+ * Erstellt: 29.12.2026, 16:31
  * v8: GetTimerInterval, Semaphore, ReloadForm (CollectorCommon)
  * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
  * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector

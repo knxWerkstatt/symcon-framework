@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Hannes Hacker - KNX Werkstatt
  * Logiktest fuer CollectorLogic (reines PHP, kein IPS noetig)
  * Version: v4
- * Erstellt: 29.12.2026, 16:40
+ * Erstellt: 29.12.2026, 16:27
  *
  * Aufruf:  php tests/test_collector_logic.php
  */

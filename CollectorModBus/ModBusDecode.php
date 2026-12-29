@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Hannes Hacker - KNX Werkstatt
  * ModBusDecode - Antwort des ModBus-Gateways in einen Rohwert wandeln (Stufe 1 des CollectorModBus)
  * Version: v1
- * Erstellt: 29.12.2026, 16:40
+ * Erstellt: 29.12.2026, 16:27
  * v1: unveraendert aus CollectorLogic v5 uebernommen
  */
 

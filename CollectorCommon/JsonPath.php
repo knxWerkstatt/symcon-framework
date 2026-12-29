@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Hannes Hacker - KNX Werkstatt
  * JsonPath - einzelne Werte in einem JSON-Text finden und lesen (Quelle des CollectorCommon)
  * Version: v1
- * Erstellt: 29.12.2026, 17:05
+ * Erstellt: 29.12.2026, 16:31
  *
  * Pfad = Schluessel mit Punkt getrennt, bei Listen die Position ab 0: params.switch:0.apower, emeters.1.power
  * Ein Punkt im Schluessel selbst steht als \. im Pfad.

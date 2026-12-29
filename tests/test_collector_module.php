@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Hannes Hacker - KNX Werkstatt
  * Zyklustest CollectorModBus::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
  * Version: v7
- * Erstellt: 29.12.2026, 17:05
+ * Erstellt: 29.12.2026, 16:31
  *
  * Aufruf:  php tests/test_collector_module.php
  */

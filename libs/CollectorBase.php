@@ -10,7 +10,7 @@ require_once __DIR__ . '/CollectorLogic.php';
  * Testmodus, Formular, Export/Import). Ein Modul liefert nur seine Quelle: readRegister(), die
  * Konstanten unten und form_source.json mit den quellenspezifischen Formularteilen.
  * Version: v1
- * Erstellt: 29.12.2026, 16:40
+ * Erstellt: 29.12.2026, 16:27
  * v1: aus ModBusCollector/module.php v7 herausgeloest
  *
  * Die oeffentlichen Methoden stehen je Modul mit dessen Prefix bereit (MBC_Collect, COC_Collect ...).
