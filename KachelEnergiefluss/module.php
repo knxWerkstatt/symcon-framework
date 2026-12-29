@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 /**
- * KachelEnergiefluss - HTML-SDK-Kachel Energiefluss (Framework-Baustein)
+ * KachelEnergiefluss - HTML-SDK-Kachel Energiefluss (Symcon AddOns)
  * Vier Blöcke: Erzeuger oben, Gebäude links, Verbraucher rechts, Hybride (Akku, Netz) unten.
  * Teilnehmer frei konfigurierbar (Liste im Instanzformular), keine IDs im Code. Das Modul schreibt nie.
  *
  * Hannes Hacker - KNX Werkstatt
- * Version: v5
- * Erstellt: 29.12.2026, 09:29
+ * Version: v6
+ * Erstellt: 29.12.2026, 10:01
+ * v6: nur Kopfkommentar, Bibliothek heißt jetzt Symcon AddOns
  * v5: ab Symcon 9.1 Visualisierungstyp 2 (HTML-SDK auch in der Vollansicht), darunter weiter 1
  * v4: Dezimalkomma: reine Zahl+Einheit-Texte aus GetValueFormatted mit Punkt werden auf Komma umgestellt
  * v3: Vorgabe Abstand Kachelüberschrift 50 px (28 px war zu knapp)
