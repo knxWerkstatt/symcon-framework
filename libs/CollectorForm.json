@@ -300,6 +300,9 @@
     ],
     "actions": [
         {
+            "insert": "actions"
+        },
+        {
             "type": "ExpansionPanel",
             "caption": "Test",
             "expanded": true,
