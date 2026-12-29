@@ -7,8 +7,8 @@ require_once __DIR__ . '/CollectorLogic.php';
 /**
  * Hannes Hacker - KNX Werkstatt
  * ModBus Collector - Geraetemodul (Stufen 1-4 je Register, Geraete-Status, Config Export/Import)
- * Version: v6
- * Erstellt: 29.12.2026, 13:54
+ * Version: v7
+ * Erstellt: 29.12.2026, 14:27
  *
  * Siehe Feinkonzept v3 (EMS_Collector_Feinkonzept.md):
  * Stufen 1-4 je Register, Register-Qualitaet intern, Geraete-Status-Aggregat
@@ -55,6 +55,9 @@ class ModBusCollector extends IPSModule
         // Interner State je Quelle: last_ok_ts und letzte Qualitaet
         $this->RegisterAttributeString('State', '{}');
 
+        // Testmodus: -1 noch nicht festgelegt (siehe ApplyChanges), 0 aus, 1 an
+        $this->RegisterAttributeInteger('TestMode', -1);
+
         // Timer fuer den zyklischen Lauf
         $this->RegisterTimer('Collect', 0, 'MBC_Collect($_IPS[\'TARGET\']);');
 
@@ -73,8 +76,11 @@ class ModBusCollector extends IPSModule
         // Wert-Variablen je Register anlegen, entfallene aufraeumen
         $this->applyRegisterVariables();
 
-        // Timer gemaess Poll-Intervall setzen
-        $this->SetTimerInterval('Collect', $this->ReadPropertyInteger('PollInterval'));
+        // Neue Instanzen starten im Testmodus. Instanzen, die schon gelaufen sind, laufen nach dem Update weiter.
+        if ($this->ReadAttributeInteger('TestMode') === -1) {
+            $this->WriteAttributeInteger('TestMode', $this->ReadAttributeString('State') === '{}' ? 1 : 0);
+        }
+        $this->applyTestMode();
     }
 
     public function GetConfigurationForm(): string
@@ -83,7 +89,63 @@ class ModBusCollector extends IPSModule
         // Der Dialog wird je Zeile passend aufgebaut. Das Skript laeuft ausserhalb des Moduls, daher ueber den Prefix.
         $dialog = "return json_decode(MBC_UIRegisterForm(\$id, \$Registers['InputType'] ?? 'modbus', \$Registers['PruefRegel'] ?? 'aus'), true);";
         self::editFormItem($form['elements'], 'Registers', ['form' => $dialog]);
+        foreach ($this->testModeFields() as $name => $values) {
+            self::editFormItem($form['elements'], $name, $values);
+            self::editFormItem($form['actions'], $name, $values);
+        }
         return (string) json_encode($form);
+    }
+
+    // =========================================================================
+    // Testmodus
+    // =========================================================================
+
+    /** Testmodus ein- oder ausschalten, wirkt sofort und bleibt nach einem Neustart erhalten. */
+    public function SetTestMode(bool $Active): void
+    {
+        $this->WriteAttributeInteger('TestMode', $Active ? 1 : 0);
+        $this->applyTestMode();
+        if (!$Active) {
+            $this->SetValue('StatusInfo', 'Automatische Abfrage gestartet, erster Zyklus steht noch aus');
+        }
+        $this->updateFields($this->testModeFields());
+    }
+
+    private function isTestMode(): bool
+    {
+        return $this->ReadAttributeInteger('TestMode') === 1;
+    }
+
+    /** Timer passend setzen. Im Testmodus darf kein alter OK-Status stehen bleiben. */
+    private function applyTestMode(): void
+    {
+        $active = $this->isTestMode();
+        $this->SetTimerInterval('Collect', $active ? 0 : $this->ReadPropertyInteger('PollInterval'));
+        if ($active) {
+            $this->SetValue('StatusFlag', CollectorLogic::S_STALE);
+            $this->SetValue('StatusInfo', 'Testmodus: automatische Abfrage ist aus');
+        }
+    }
+
+    /** Anzeige des Testmodus in den Bereichen Verbindung und Test. */
+    private function testModeFields(): array
+    {
+        $active = $this->isTestMode();
+        $interval = $this->ReadPropertyInteger('PollInterval');
+        return [
+            'PanelConnection' => ['caption' => $active ? 'Verbindung (🔴 TESTMODUS AN)' : 'Verbindung'],
+            'TestModeHint'    => ['visible' => $active],
+            'TestModeState'   => [
+                'caption' => $active
+                    ? 'Testmodus ist AN: Keine automatische Abfrage, gelesen wird nur mit „Werte jetzt lesen“.'
+                    : 'Testmodus ist AUS: Der Collector fragt alle ' . $interval . ' ms ab und schreibt die Werte.',
+                'color'   => $active ? 0xC0392B : 0x3E8E41,
+            ],
+            'TestModeButton'  => [
+                'caption' => $active ? '🟢 Testmodus beenden, automatische Abfrage starten' : '🔴 Testmodus einschalten',
+                'onClick' => 'MBC_SetTestMode($id, ' . ($active ? 'false' : 'true') . ');',
+            ],
+        ];
     }
 
     // =========================================================================
@@ -188,6 +250,9 @@ class ModBusCollector extends IPSModule
      */
     public function Collect(): void
     {
+        if ($this->isTestMode()) {
+            return;
+        }
         $now = time();
         $this->runStart = microtime(true);
         $this->testLog = null;
@@ -225,6 +290,9 @@ class ModBusCollector extends IPSModule
             $items[] = ['quality' => $quality, 'mandatory' => $reg['Mandatory'], 'text' => $text];
         }
 
+        if ($this->isTestMode()) {
+            return; // waehrend des Laufs eingeschaltet: Status nicht mehr ueberschreiben
+        }
         $flag = CollectorLogic::rollupStatus($items);
         $this->SetValue('StatusFlag', $flag);
         $this->SetValue('StatusInfo', $this->buildInfo($flag, $items, $now));

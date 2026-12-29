@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * Zyklustest ModBusCollector::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
- * Version: v5
- * Erstellt: 29.12.2026, 13:55
+ * Version: v6
+ * Erstellt: 29.12.2026, 14:27
  *
  * Aufruf:  php tests/test_collector_module.php
  */
@@ -50,6 +50,8 @@ function make(string $class, array $registers): ModBusCollector
     $m->Create();
     $m->props['Registers'] = json_encode($registers);
     $m->ApplyChanges();
+    $m->SetTestMode(false); // neue Instanzen starten im Testmodus
+    $m->writes = [];
     return $m;
 }
 
@@ -269,6 +271,34 @@ foreach ($list['columns'] as $column) {
     check('dialog: Feld fuer Spalte ' . $column['name'], $find($dialog, $column['name']) !== null, true);
 }
 
+// ---- Testmodus ----
+$m = new CollectorProbe();
+$GLOBALS['IPS_MODULE'] = $m;
+$m->Create();
+$m->props['Registers'] = json_encode([['Name' => 'A', 'Mandatory' => true]]);
+$m->raw = ['A' => 5];
+$m->ApplyChanges();
+check('testmodus: neue Instanz startet darin, Timer aus', $m->timers['Collect'], 0);
+$m->Collect();
+check('testmodus: Zyklus schreibt nichts', $m->vars['A']['value'], 0.0);
+$m->TestRead();
+check('testmodus: manuell lesen geht', strpos($m->form['TestResult']['caption'], 'Ergebnis: OK, Ausgabewert 5') !== false, true);
+$form = json_decode($m->GetConfigurationForm(), true);
+check('testmodus: Anzeige bei Verbindung', [$find($form['elements'], 'TestModeHint')['visible'], $find($form['elements'], 'PanelConnection')['caption']], [true, 'Verbindung (🔴 TESTMODUS AN)']);
+check('testmodus: Button beendet', $find($form['actions'], 'TestModeButton')['onClick'], 'MBC_SetTestMode($id, false);');
+$m->SetTestMode(false);
+check('testmodus: aus, Timer laeuft', $m->timers['Collect'], 2000);
+check('testmodus: aus, Anzeige weg', [$m->form['TestModeHint']['visible'], $m->form['PanelConnection']['caption']], [false, 'Verbindung']);
+$m->Collect();
+check('testmodus: aus, Status OK', $m->flag(), CollectorLogic::S_OK);
+$m->SetTestMode(true);
+check('testmodus: an, kein alter OK-Status', [$m->flag(), $m->info()], [CollectorLogic::S_STALE, 'Testmodus: automatische Abfrage ist aus']);
+$m->ApplyChanges();
+check('testmodus: bleibt nach Uebernehmen', $m->timers['Collect'], 0);
+$m->attributes['TestMode'] = -1; // Update einer Instanz, die schon gelaufen ist
+$m->ApplyChanges();
+check('testmodus: laufende Instanz laeuft nach Update weiter', $m->timers['Collect'], 2000);
+
 // ---- Export und Import ----
 function import(ModBusCollector $m, string $json): string
 {
@@ -283,7 +313,7 @@ $m2 = make('ModBusCollector', []);
 check('import: Meldung', import($m2, $export), 'Import uebernommen.');
 check('import: Config identisch', json_decode($m2->props['Registers'], true), json_decode($saved['Registers'], true));
 check('import: Intervall und Timer', [$m2->props['PollInterval'], $m2->timers['Collect']], [5000, 5000]);
-check('import: Variablen angelegt', isset($m2->vars['Frisch']), true);
+check('import: Variablen angelegt', isset($m2->vars['A']), true);
 $before = $m2->props;
 foreach ([
     'kein JSON' => 'xyz',
