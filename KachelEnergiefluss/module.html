@@ -2,8 +2,9 @@
 <!--
   KachelEnergiefluss - Darstellung (HTML-SDK)
   Hannes Hacker - KNX Werkstatt
-  Version: v9
-  Erstellt: 29.12.2026, 09:29
+  Version: v10
+  Erstellt: 29.12.2026, 16:10
+  v10: Klartext vom Collector (msg) ersetzt den eigenen Statustext, höchstens zwei Zeilen; Fußzeile nennt ihn "Warnung".
   v9: Vollansicht (Symcon 9.1): Inhalt höchstens --max-w breit und zentriert.
   v8: Ränder wie Symcon-Standardkachel (Inhalt links/rechts 16 px innerhalb der Kachel); bei Treppe oben und unten
       schmale linke Rinne; Fußzeile bleibt volle Breite; Rinnenbreite für schmale Kacheln greift jetzt (.ef statt .tile).
@@ -71,6 +72,7 @@ body{box-sizing:border-box;padding:4px}
 .nm .n{display:flex;align-items:center;gap:6px;min-width:0}
 .nm b{font-size:var(--fs-name);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stt{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stt.msg{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .row.ok .stt{display:none}
 .rv{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
 .val{font-size:var(--fs-val);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;transition:opacity .3s}
@@ -228,6 +230,7 @@ function col(ds) {
 
 // Statustext nur bei Abweichung; Zeit = letzte Aktualisierung des Werts, nicht Zeitpunkt des Ausfalls
 function statusText(r) {
+  if (has(r.msg) && r.msg !== '') return r.msg;
   if (r.st === 'late') return 'überfällig · letzter Wert ' + stamp(r.ts);
   if (r.st === 'fail') return 'Ausfall · letzter Wert ' + stamp(r.ts);
   return '';
@@ -242,7 +245,7 @@ function rowHtml(r) {
   const flows = st !== 'fail' && has(r.p) && Math.abs(r.p) > THR;
   const fa = flows ? `<svg class="fa ${col([r])}" viewBox="0 0 14 14" aria-hidden="true"><path d="${r.p > 0 ? 'M12 7 H2 M6 3 L2 7 L6 11' : 'M2 7 H12 M8 3 L12 7 L8 11'}"/></svg>` : '<span></span>';
   return `<div class="row ${st}${fc}">${fa}${IC[r.icon] || IC.plug}
-    <div class="nm"><div class="n"><b>${esc(r.name || DASH)}</b>${st === 'none' ? '' : '<i class="sym"></i>'}</div><div class="stt">${esc(statusText(r))}</div></div>
+    <div class="nm"><div class="n"><b>${esc(r.name || DASH)}</b>${st === 'none' ? '' : '<i class="sym"></i>'}</div><div class="stt${has(r.msg) ? ' msg' : ''}" title="${esc(statusText(r))}">${esc(statusText(r))}</div></div>
     <div class="rv"><div class="val">${esc(has(r.txt) ? r.txt : DASH)}</div>${inf ? `<div class="inf">${inf}</div>` : ''}${soc}</div></div>`;
 }
 
@@ -277,11 +280,11 @@ function render(m) {
   $('nst').textContent = statusText(g);
   // Fußzeile
   const all = [...m.gen, ...m.con, ...m.hyb, ...(m.grid && !m.grid.island ? [{ ...m.grid, name: 'Netz' }] : [])];
-  const late = all.filter(r => r.st === 'late').map(r => r.name), fail = all.filter(r => r.st === 'fail').map(r => r.name);
+  const late = all.filter(r => r.st === 'late' && !has(r.msg)).map(r => r.name), warn = all.filter(r => r.st === 'late' && has(r.msg)).map(r => r.name), fail = all.filter(r => r.st === 'fail').map(r => r.name);
   $('tf').className = 'tfoot ' + worst(all);
   const watched = all.some(r => r.st === 'ok');
-  $('tTxt').textContent = !late.length && !fail.length ? (watched ? 'alle Quellen aktuell' : '')
-    : [fail.length ? 'Ausfall: ' + fail.join(', ') : '', late.length ? 'überfällig: ' + late.join(', ') : ''].filter(Boolean).join(' · ');
+  $('tTxt').textContent = !late.length && !warn.length && !fail.length ? (watched ? 'alle Quellen aktuell' : '')
+    : [fail.length ? 'Ausfall: ' + fail.join(', ') : '', warn.length ? 'Warnung: ' + warn.join(', ') : '', late.length ? 'überfällig: ' + late.join(', ') : ''].filter(Boolean).join(' · ');
   $('tTime').textContent = 'Stand ' + stamp(m.ts);
   requestAnimationFrame(drawLines);
 }

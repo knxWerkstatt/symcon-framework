@@ -43,6 +43,14 @@
                 },
                 {
                     "type": "Label",
+                    "caption": "Automatisch (vom Collector): Es genügt, die Leistungsvariable eines KNX-Werkstatt-Collectors zu wählen. Die Kachel findet dessen Status und Meldung selbst, es ist keine weitere ID nötig. Grün = OK, Gelb = Warnung, Rot = Fehler, Testmodus oder noch nichts gelesen. Der Status gilt für das ganze Gerät, nicht nur für die Leistung."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Zusätzlich prüft die Kachel, ob der Collector noch läuft: „gelb nach“ und „rot nach“ zählen hier ab seinem letzten Lauf und müssen länger sein als sein Abfrage-Intervall. Gehört die Variable zu keinem Collector (z. B. eine berechnete Summe), gibt es keine Ampel. Dann eine der anderen Grundlagen wählen."
+                },
+                {
+                    "type": "Label",
                     "caption": "Alter des Werts: gelb, wenn die Leistungsvariable länger als „gelb nach“ nicht aktualisiert wurde, rot nach „rot nach“. Passend für Geräte, die regelmäßig senden (Modbus, Polling). Für KNX, das nur bei Änderung sendet, Zeiten großzügig wählen oder keine Ampel."
                 },
                 {
@@ -227,14 +235,18 @@
                         {
                             "name": "StatusMode",
                             "caption": "Ampel: Grundlage",
-                            "width": "150px",
-                            "add": "none",
+                            "width": "190px",
+                            "add": "collector",
                             "edit": {
                                 "type": "Select",
                                 "options": [
                                     {
                                         "caption": "keine Ampel",
                                         "value": "none"
+                                    },
+                                    {
+                                        "caption": "Automatisch (vom Collector)",
+                                        "value": "collector"
                                     },
                                     {
                                         "caption": "Alter des Werts",
@@ -253,7 +265,7 @@
                         },
                         {
                             "name": "LateAfter",
-                            "caption": "Ampel Alter: gelb, wenn älter als (s)",
+                            "caption": "Ampel Alter/Collector: gelb, wenn älter als (s)",
                             "width": "120px",
                             "add": 120,
                             "edit": {
@@ -263,7 +275,7 @@
                         },
                         {
                             "name": "FailAfter",
-                            "caption": "Ampel Alter: rot, wenn älter als (s)",
+                            "caption": "Ampel Alter/Collector: rot, wenn älter als (s)",
                             "width": "120px",
                             "add": 600,
                             "edit": {
@@ -371,6 +383,10 @@
                                     "value": "none"
                                 },
                                 {
+                                    "caption": "Automatisch (vom Collector)",
+                                    "value": "collector"
+                                },
+                                {
                                     "caption": "Alter des Werts",
                                     "value": "age"
                                 },
@@ -387,14 +403,14 @@
                         {
                             "type": "NumberSpinner",
                             "name": "GridLateAfter",
-                            "caption": "Alter: gelb nach",
+                            "caption": "Alter/Collector: gelb nach",
                             "minimum": 1,
                             "suffix": " s"
                         },
                         {
                             "type": "NumberSpinner",
                             "name": "GridFailAfter",
-                            "caption": "Alter: rot nach",
+                            "caption": "Alter/Collector: rot nach",
                             "minimum": 1,
                             "suffix": " s"
                         }
@@ -417,7 +433,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Alter: Zeit seit der letzten Aktualisierung der Leistungsvariable. Instanzstatus: rot, wenn die Instanz nicht aktiv ist. Störmeldung: Bool-Variable, z. B. Watchdog-Alarm. Felder, die zur gewählten Grundlage nicht passen, werden ignoriert."
+                    "caption": "Automatisch: Status und Meldung kommen vom Collector, zu dem die Leistungsvariable gehört; „gelb nach“ und „rot nach“ zählen ab seinem letzten Lauf. Alter: Zeit seit der letzten Aktualisierung der Leistungsvariable. Instanzstatus: rot, wenn die Instanz nicht aktiv ist. Störmeldung: Bool-Variable, z. B. Watchdog-Alarm. Felder, die zur gewählten Grundlage nicht passen, werden ignoriert."
                 }
             ]
         },
@@ -518,6 +534,23 @@
                 {
                     "type": "Label",
                     "caption": "Abstand oben: Symcon blendet den Kachelnamen über dem Inhalt ein. Etwa 50 px, wenn der Name angezeigt wird, 0 px, wenn er ausgeblendet ist. Fluss ab: kleinere Leistungen gelten als Stillstand (graue Linie, kein Pfeil)."
+                }
+            ]
+        }
+    ],
+    "actions": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "Test",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Zeigt je Teilnehmer, woher die Ampel kommt, ob ein Collector erkannt wurde und was die Ampel gerade anzeigt. Es wird nichts geändert. Geänderte Einstellungen vorher übernehmen."
+                },
+                {
+                    "type": "Button",
+                    "caption": "Ampeln prüfen",
+                    "onClick": "echo KEF_CheckStatus($id);"
                 }
             ]
         }
