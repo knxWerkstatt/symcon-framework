@@ -2,97 +2,635 @@
     "elements": [
         {
             "type": "ExpansionPanel",
-            "caption": "Verbindung",
+            "caption": "So arbeitet der Collector",
             "items": [
-                { "type": "Label", "caption": "Parent: ModBus Gateway (wird automatisch verbunden)" },
-                { "type": "NumberSpinner", "name": "PollInterval", "caption": "Poll-Intervall (ms)", "minimum": 200 },
-                { "type": "Select", "name": "ByteOrder", "caption": "Byte-Reihenfolge", "options": [
-                    { "caption": "Big-Endian", "value": "big" },
-                    { "caption": "Little-Endian", "value": "little" }
-                ] },
-                { "type": "Select", "name": "WordOrder", "caption": "Wort-Reihenfolge (32-bit)", "options": [
-                    { "caption": "hi-lo", "value": "hilo" },
-                    { "caption": "lo-hi", "value": "lohi" }
-                ] }
+                {
+                    "type": "Label",
+                    "caption": "Für jedes Register durchläuft der Collector in jedem Zyklus vier Schritte:"
+                },
+                {
+                    "type": "Label",
+                    "caption": "1. Lesen: Rohwert vom Gerät (über das ModBus-Gateway) oder aus einer Symcon-Variable holen.\n2. Prüfen: Ist der Rohwert plausibel?\n3. Umrechnen: Formel anwenden, zum Beispiel für Einheit oder Vorzeichen.\n4. Schreiben: Ergebnis in die Variable des Registers schreiben."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Dazu kommen drei Variablen für das ganze Gerät:",
+                    "bold": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "_status: OK (grün), Warnung (gelb, ein optionales Register ist gestört), Fehler (rot, ein Pflicht-Register ist gestört).\n_statusinfo: Klartext, welche Quelle gestört ist und seit wann.\n_snapshot_ts: Zeitpunkt des letzten vollständigen Zyklus, wird immer als Letztes geschrieben."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Ist ein Wert nicht lesbar oder nicht auswertbar, bleibt der alte Wert stehen und der Status meldet die Störung."
+                }
             ]
         },
         {
             "type": "ExpansionPanel",
-            "caption": "Quellenueberwachung",
+            "caption": "Verbindung",
             "items": [
-                { "type": "NumberSpinner", "name": "WarnSeconds", "caption": "Warnung ab (s)" },
-                { "type": "NumberSpinner", "name": "ErrorSeconds", "caption": "Fehler ab (s)" },
-                { "type": "CheckBox", "name": "ReconnectEnable", "caption": "Reconnect bei Dauerfehler (V2)" },
-                { "type": "Select", "name": "LogLevel", "caption": "Log-Level", "options": [
-                    { "caption": "Aus", "value": 0 },
-                    { "caption": "Fehler", "value": 1 },
-                    { "caption": "Info", "value": 2 },
-                    { "caption": "Debug", "value": 3 }
-                ] }
+                {
+                    "type": "Label",
+                    "caption": "Der Collector hängt an einem ModBus-Gateway. IP-Adresse, Port und Geräte-ID werden dort eingestellt."
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "PollInterval",
+                    "caption": "Abfrage-Intervall",
+                    "suffix": " ms",
+                    "minimum": 200,
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Abstand zwischen zwei Zyklen. 2000 ms heißt: alle 2 Sekunden werden alle Register gelesen."
+                },
+                {
+                    "type": "Select",
+                    "name": "ByteOrder",
+                    "caption": "Byte-Reihenfolge im Register",
+                    "options": [
+                        {
+                            "caption": "Big-Endian (Modbus-Standard)",
+                            "value": "big"
+                        },
+                        {
+                            "caption": "Little-Endian",
+                            "value": "little"
+                        }
+                    ],
+                    "width": "600px"
+                },
+                {
+                    "type": "Select",
+                    "name": "WordOrder",
+                    "caption": "Reihenfolge der zwei Register bei 32 Bit",
+                    "options": [
+                        {
+                            "caption": "hohes Wort zuerst (hi-lo)",
+                            "value": "hilo"
+                        },
+                        {
+                            "caption": "niedriges Wort zuerst (lo-hi)",
+                            "value": "lohi"
+                        }
+                    ],
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Beide Reihenfolgen gelten für alle Register dieses Geräts. Sind 32-Bit-Werte unsinnig groß, hilft meist die andere Reihenfolge der Register."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Überwachung und Protokoll",
+            "items": [
+                {
+                    "type": "Select",
+                    "name": "LogLevel",
+                    "caption": "Protokollierung",
+                    "options": [
+                        {
+                            "caption": "Aus",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Fehler: nur Störungen in die Meldungsliste",
+                            "value": 1
+                        },
+                        {
+                            "caption": "Info: auch behobene Störungen",
+                            "value": 2
+                        },
+                        {
+                            "caption": "Debug: zusätzlich jeden Schritt ins Debug-Fenster",
+                            "value": 3
+                        }
+                    ],
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Die folgenden Einstellungen sind vorbereitet und haben noch keine Wirkung:",
+                    "italic": true
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "WarnSeconds",
+                    "caption": "Warnung ab",
+                    "suffix": " s",
+                    "width": "600px"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "ErrorSeconds",
+                    "caption": "Fehler ab",
+                    "suffix": " s",
+                    "width": "600px"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "ReconnectEnable",
+                    "caption": "Neu verbinden bei Dauerfehler"
+                }
             ]
         },
         {
             "type": "ExpansionPanel",
             "caption": "Register / Werte",
+            "expanded": true,
             "items": [
+                {
+                    "type": "Label",
+                    "caption": "Eine Zeile je Wert. Erklärungen zu den Feldern stehen im Dialog beim Hinzufügen oder Bearbeiten."
+                },
                 {
                     "type": "List",
                     "name": "Registers",
                     "caption": "Register",
                     "add": true,
                     "delete": true,
-                    "rowCount": 6,
+                    "rowCount": 8,
                     "columns": [
-                        { "name": "Name", "caption": "Name", "width": "120px", "add": "", "edit": { "type": "ValidationTextBox" } },
-                        { "name": "InputType", "caption": "Typ", "width": "120px", "add": "modbus", "edit": { "type": "Select", "options": [
-                            { "caption": "modbus", "value": "modbus" },
-                            { "caption": "ips_variable", "value": "ips_variable" }
-                        ] } },
-                        { "name": "Address", "caption": "Adresse", "width": "90px", "add": 0, "edit": { "type": "NumberSpinner" } },
-                        { "name": "FC", "caption": "FC", "width": "60px", "add": 3, "edit": { "type": "Select", "options": [
-                            { "caption": "3", "value": 3 },
-                            { "caption": "4", "value": 4 }
-                        ] } },
-                        { "name": "Quantity", "caption": "Anz.", "width": "60px", "add": 1, "edit": { "type": "NumberSpinner" } },
-                        { "name": "DataType", "caption": "Datentyp", "width": "110px", "add": "UINT16", "edit": { "type": "Select", "options": [
-                            { "caption": "UINT16", "value": "UINT16" },
-                            { "caption": "INT16", "value": "INT16" },
-                            { "caption": "UINT32", "value": "UINT32" },
-                            { "caption": "INT32", "value": "INT32" },
-                            { "caption": "FLOAT32", "value": "FLOAT32" }
-                        ] } },
-                        { "name": "SourceVarID", "caption": "Quellvariable (ips_variable)", "width": "200px", "add": 0, "edit": { "type": "SelectVariable" } },
-                        { "name": "StaleSeconds", "caption": "Veraltet ab (s, 0 = aus)", "width": "150px", "add": 180, "edit": { "type": "NumberSpinner", "minimum": 0 } },
-                        { "name": "Mandatory", "caption": "Pflicht", "width": "70px", "add": true, "edit": { "type": "CheckBox" } },
-                        { "name": "PruefRegel", "caption": "Pruefung", "width": "130px", "add": "aus", "edit": { "type": "Select", "options": [
-                            { "caption": "aus", "value": "aus" },
-                            { "caption": "bereich", "value": "bereich" },
-                            { "caption": "wertemenge", "value": "wertemenge" },
-                            { "caption": "php_bedingung", "value": "php_bedingung" }
-                        ] } },
-                        { "name": "PruefParam", "caption": "Pruef-Parameter", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
-                        { "name": "Formel", "caption": "Formel (PHP, $v)", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
-                        { "name": "Zieltyp", "caption": "Zieltyp", "width": "80px", "add": "float", "edit": { "type": "Select", "options": [
-                            { "caption": "float", "value": "float" },
-                            { "caption": "int", "value": "int" }
-                        ] } }
+                        {
+                            "caption": "Name",
+                            "name": "Name",
+                            "width": "180px",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "Pflicht",
+                            "name": "Mandatory",
+                            "width": "80px",
+                            "add": true,
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        },
+                        {
+                            "caption": "Quelle",
+                            "name": "InputType",
+                            "width": "150px",
+                            "add": "modbus",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "Modbus-Register",
+                                        "value": "modbus"
+                                    },
+                                    {
+                                        "caption": "Symcon-Variable",
+                                        "value": "ips_variable"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "caption": "Register",
+                            "name": "Address",
+                            "width": "90px",
+                            "add": 0,
+                            "edit": {
+                                "type": "NumberSpinner"
+                            }
+                        },
+                        {
+                            "caption": "Registerart",
+                            "name": "FC",
+                            "width": "180px",
+                            "add": 3,
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "03 Holding Register",
+                                        "value": 3
+                                    },
+                                    {
+                                        "caption": "04 Input Register",
+                                        "value": 4
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "caption": "Datentyp",
+                            "name": "DataType",
+                            "width": "100px",
+                            "add": "UINT16",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "UINT16",
+                                        "value": "UINT16"
+                                    },
+                                    {
+                                        "caption": "INT16",
+                                        "value": "INT16"
+                                    },
+                                    {
+                                        "caption": "UINT32",
+                                        "value": "UINT32"
+                                    },
+                                    {
+                                        "caption": "INT32",
+                                        "value": "INT32"
+                                    },
+                                    {
+                                        "caption": "FLOAT32",
+                                        "value": "FLOAT32"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "caption": "Quellvariable",
+                            "name": "SourceVarID",
+                            "width": "200px",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectVariable"
+                            }
+                        },
+                        {
+                            "caption": "Veraltet nach (s)",
+                            "name": "StaleSeconds",
+                            "width": "120px",
+                            "add": 180,
+                            "edit": {
+                                "type": "NumberSpinner"
+                            },
+                            "visible": false,
+                            "save": true
+                        },
+                        {
+                            "caption": "Prüfung",
+                            "name": "PruefRegel",
+                            "width": "140px",
+                            "add": "aus",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "keine Prüfung",
+                                        "value": "aus"
+                                    },
+                                    {
+                                        "caption": "Wertebereich",
+                                        "value": "bereich"
+                                    },
+                                    {
+                                        "caption": "erlaubte Werte",
+                                        "value": "wertemenge"
+                                    },
+                                    {
+                                        "caption": "PHP-Bedingung",
+                                        "value": "php_bedingung"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "caption": "Prüf-Parameter",
+                            "name": "PruefParam",
+                            "width": "140px",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "Formel",
+                            "name": "Formel",
+                            "width": "auto",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "Ausgabe",
+                            "name": "Zieltyp",
+                            "width": "150px",
+                            "add": "float",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "Kommazahl (float)",
+                                        "value": "float"
+                                    },
+                                    {
+                                        "caption": "Ganzzahl (int)",
+                                        "value": "int"
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "form": [
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "1. Allgemein",
+                            "expanded": true,
+                            "items": [
+                                {
+                                    "type": "ValidationTextBox",
+                                    "name": "Name",
+                                    "caption": "Name",
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "So heißt die Variable, die der Collector für diesen Wert anlegt. Jeder Name darf nur einmal vorkommen."
+                                },
+                                {
+                                    "type": "CheckBox",
+                                    "name": "Mandatory",
+                                    "caption": "Pflicht-Register"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "An: Ein Ausfall setzt den Status des Geräts auf Fehler (rot). Aus: nur auf Warnung (gelb)."
+                                }
+                            ]
+                        },
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "2. Datenquelle",
+                            "expanded": true,
+                            "items": [
+                                {
+                                    "type": "Select",
+                                    "name": "InputType",
+                                    "caption": "Woher kommt der Wert?",
+                                    "options": [
+                                        {
+                                            "caption": "Modbus-Register",
+                                            "value": "modbus"
+                                        },
+                                        {
+                                            "caption": "Symcon-Variable",
+                                            "value": "ips_variable"
+                                        }
+                                    ],
+                                    "width": "600px",
+                                    "onChange": "MBC_UISourceChanged($id, $InputType);"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "Modbus-Register",
+                            "expanded": true,
+                            "name": "PanelModbus",
+                            "items": [
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "Address",
+                                    "caption": "Registeradresse (dezimal)",
+                                    "minimum": 0,
+                                    "maximum": 65535,
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "Adresse aus dem Handbuch des Geräts, gezählt ab 0. Zählt das Handbuch ab 1, eins abziehen. Bei Angaben wie 40047 oder 30047 stattdessen 40001 oder 30001 abziehen, das ergibt 46."
+                                },
+                                {
+                                    "type": "Select",
+                                    "name": "FC",
+                                    "caption": "Registerart (Function Code)",
+                                    "options": [
+                                        {
+                                            "caption": "03 Holding Register",
+                                            "value": 3
+                                        },
+                                        {
+                                            "caption": "04 Input Register",
+                                            "value": 4
+                                        }
+                                    ],
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "Der Function Code sagt dem Gerät, welche Registertabelle gemeint ist. Welche gilt, steht im Handbuch. Der Collector liest nur, er schreibt nie ins Gerät."
+                                },
+                                {
+                                    "type": "Select",
+                                    "name": "DataType",
+                                    "caption": "Datentyp",
+                                    "options": [
+                                        {
+                                            "caption": "UINT16: ganze Zahl 0 bis 65.535 (1 Register)",
+                                            "value": "UINT16"
+                                        },
+                                        {
+                                            "caption": "INT16: ganze Zahl -32.768 bis 32.767 (1 Register)",
+                                            "value": "INT16"
+                                        },
+                                        {
+                                            "caption": "UINT32: große ganze Zahl ohne Vorzeichen (2 Register)",
+                                            "value": "UINT32"
+                                        },
+                                        {
+                                            "caption": "INT32: große ganze Zahl mit Vorzeichen (2 Register)",
+                                            "value": "INT32"
+                                        },
+                                        {
+                                            "caption": "FLOAT32: Kommazahl (2 Register)",
+                                            "value": "FLOAT32"
+                                        }
+                                    ],
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "So sind die Bytes im Register zu verstehen. Daraus ergibt sich auch, wie viele Register gelesen werden. Byte- und Wort-Reihenfolge gelten für das ganze Gerät und stehen im Bereich Verbindung."
+                                }
+                            ]
+                        },
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "Symcon-Variable",
+                            "expanded": true,
+                            "name": "PanelVariable",
+                            "items": [
+                                {
+                                    "type": "SelectVariable",
+                                    "name": "SourceVarID",
+                                    "caption": "Quellvariable",
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "Der Wert kommt aus einer vorhandenen Variable statt vom Gateway. Der Collector ändert sie nicht."
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "StaleSeconds",
+                                    "caption": "Veraltet nach",
+                                    "suffix": " s",
+                                    "minimum": 0,
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "Wurde die Variable länger nicht aktualisiert, gilt sie als ausgefallen. 0 schaltet diese Prüfung ab, sinnvoll bei Quellen, die nur bei Änderung senden."
+                                }
+                            ]
+                        },
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "3. Prüfung des Rohwerts",
+                            "expanded": true,
+                            "items": [
+                                {
+                                    "type": "Select",
+                                    "name": "PruefRegel",
+                                    "caption": "Prüfung",
+                                    "options": [
+                                        {
+                                            "caption": "keine Prüfung",
+                                            "value": "aus"
+                                        },
+                                        {
+                                            "caption": "Wertebereich",
+                                            "value": "bereich"
+                                        },
+                                        {
+                                            "caption": "erlaubte Werte",
+                                            "value": "wertemenge"
+                                        },
+                                        {
+                                            "caption": "PHP-Bedingung",
+                                            "value": "php_bedingung"
+                                        }
+                                    ],
+                                    "width": "600px",
+                                    "onChange": "MBC_UIRuleChanged($id, $PruefRegel);"
+                                },
+                                {
+                                    "type": "ValidationTextBox",
+                                    "name": "PruefParam",
+                                    "caption": "Prüf-Parameter",
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "",
+                                    "name": "PruefHint"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "ExpansionPanel",
+                            "caption": "4. Umrechnung und Ausgabe",
+                            "expanded": true,
+                            "items": [
+                                {
+                                    "type": "ValidationTextBox",
+                                    "name": "Formel",
+                                    "caption": "Formel (PHP), leer = Rohwert übernehmen",
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "$v steht für den Rohwert. Beispiele: $v / 10 bei einer Nachkommastelle, ($v - 32768) / 1000 bei Offset und Umrechnung von W in kW."
+                                },
+                                {
+                                    "type": "Select",
+                                    "name": "Zieltyp",
+                                    "caption": "Typ der Ausgabevariable",
+                                    "options": [
+                                        {
+                                            "caption": "Kommazahl (float)",
+                                            "value": "float"
+                                        },
+                                        {
+                                            "caption": "Ganzzahl (int)",
+                                            "value": "int"
+                                        }
+                                    ],
+                                    "width": "600px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "Achtung: Wird der Typ später geändert, legt Symcon die Variable neu an und ihre bisherigen Daten gehen verloren."
+                                }
+                            ]
+                        }
                     ]
                 }
             ]
         }
     ],
     "actions": [
-        { "type": "Button", "caption": "Werte jetzt lesen", "onClick": "MBC_TestRead($id);" },
-        { "type": "Button", "caption": "Config exportieren (JSON)", "download": "ModBusCollector_Config.json", "onClick": "echo MBC_ExportConfig($id);" },
         {
-            "type": "RowLayout",
+            "type": "ExpansionPanel",
+            "caption": "Test",
+            "expanded": true,
             "items": [
-                { "type": "SelectFile", "name": "ImportFile", "caption": "Exportdatei", "extensions": ".json", "width": "420px" },
-                { "type": "Button", "caption": "Config importieren", "confirm": "Die Datei ersetzt die komplette Config. Variablen von Registern, die nicht in der Datei stehen, werden samt Inhalt entfernt. Fortfahren?", "onClick": "MBC_ImportConfig($id, $ImportFile);" }
+                {
+                    "type": "Label",
+                    "caption": "Liest alle Register einmal und protokolliert jeden Schritt. Es wird nichts geschrieben. Geänderte Einstellungen vorher übernehmen."
+                },
+                {
+                    "type": "Button",
+                    "caption": "Werte jetzt lesen",
+                    "onClick": "MBC_TestRead($id);"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Noch kein Test gelaufen.",
+                    "name": "TestResult"
+                }
             ]
         },
-        { "type": "Label", "caption": "Letztes Testergebnis:" },
-        { "type": "Label", "name": "TestResult", "caption": "-" }
+        {
+            "type": "ExpansionPanel",
+            "caption": "Config sichern und laden",
+            "items": [
+                {
+                    "type": "Button",
+                    "caption": "Config exportieren (JSON)",
+                    "download": "ModBusCollector_Config.json",
+                    "onClick": "echo MBC_ExportConfig($id);"
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "SelectFile",
+                            "name": "ImportFile",
+                            "caption": "Exportdatei",
+                            "extensions": ".json",
+                            "width": "420px"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Config importieren",
+                            "confirm": "Die Datei ersetzt die komplette Config. Variablen von Registern, die nicht in der Datei stehen, werden samt Inhalt entfernt. Fortfahren?",
+                            "onClick": "MBC_ImportConfig($id, $ImportFile);"
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Quellvariablen sind über ihre ID gespeichert. Auf einem anderen System nach dem Import neu auswählen."
+                }
+            ]
+        }
     ],
     "status": []
 }
