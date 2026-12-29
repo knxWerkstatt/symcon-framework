@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * Zyklustest ModBusCollector::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
- * Version: v2
- * Erstellt: 29.12.2026, 09:28
+ * Version: v3
+ * Erstellt: 29.12.2026, 10:30
  *
  * Aufruf:  php tests/test_collector_module.php
  */
@@ -58,6 +58,12 @@ $regs = [
     ['Name' => 'Leistung', 'Mandatory' => true, 'Formel' => '($v - 32768) / 1000', 'Zieltyp' => 'float'],
     ['Name' => 'Seriennummer', 'Mandatory' => false, 'Zieltyp' => 'int'],
 ];
+
+// ---- Datenfluss zum ModBus-Gateway: Senden und Empfangen muessen angegeben sein ----
+// GUIDs wie im Symcon-Modul EM24-DIN; fehlt eine, meldet Symcon "Datenfluss ist inkompatibel"
+$meta = json_decode(file_get_contents(__DIR__ . '/../ModBusCollector/module.json'), true);
+check('module.json: zum Gateway', $meta['parentRequirements'], ['{E310B701-4AE7-458E-B618-EC13A1A6F6A8}']);
+check('module.json: vom Gateway', $meta['implemented'], ['{77B31ABB-18FA-4B91-BB63-E5B2AB5588F4}']);
 
 // ---- Echtes Modul: Lesen ist noch Stub -> rot, keine Daten ----
 $m = make('ModBusCollector', $regs);
