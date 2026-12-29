@@ -33,6 +33,14 @@
             "items": [
                 {
                     "type": "Label",
+                    "name": "TestModeHint",
+                    "caption": "TESTMODUS AN: Das Abfrage-Intervall ist außer Kraft. Ausschalten unten im Bereich Test.",
+                    "bold": true,
+                    "color": 12597547,
+                    "visible": false
+                },
+                {
+                    "type": "Label",
                     "caption": "Der Collector hängt an einem ModBus-Gateway. IP-Adresse, Port und Geräte-ID werden dort eingestellt."
                 },
                 {
@@ -83,7 +91,8 @@
                     "type": "Label",
                     "caption": "Beide Reihenfolgen gelten für alle Register dieses Geräts. Sind 32-Bit-Werte unsinnig groß, hilft meist die andere Reihenfolge der Register."
                 }
-            ]
+            ],
+            "name": "PanelConnection"
         },
         {
             "type": "ExpansionPanel",
@@ -581,6 +590,23 @@
             "caption": "Test",
             "expanded": true,
             "items": [
+                {
+                    "type": "Label",
+                    "name": "TestModeState",
+                    "caption": "",
+                    "bold": true
+                },
+                {
+                    "type": "Button",
+                    "name": "TestModeButton",
+                    "caption": "Testmodus",
+                    "width": "600px",
+                    "onClick": ""
+                },
+                {
+                    "type": "Label",
+                    "caption": "Im Testmodus einrichten und prüfen, bis alles läuft, dann den Testmodus beenden. Solange er an ist, werden keine Werte geschrieben und _status steht auf STALE. Neue Instanzen starten im Testmodus."
+                },
                 {
                     "type": "Label",
                     "caption": "Liest alle Register einmal und protokolliert jeden Schritt. Es wird nichts geschrieben. Geänderte Einstellungen vorher übernehmen."

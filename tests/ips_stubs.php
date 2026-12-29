@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v5
- * Erstellt: 29.12.2026, 13:54
+ * Version: v6
+ * Erstellt: 29.12.2026, 14:27
  * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
  * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector
  */
@@ -85,6 +85,9 @@ class IPSModule
     protected function RegisterAttributeString(string $n, string $v) { $this->attributes[$n] ??= $v; }
     protected function ReadAttributeString(string $n): string { return $this->attributes[$n]; }
     protected function WriteAttributeString(string $n, string $v) { $this->attributes[$n] = $v; }
+    protected function RegisterAttributeInteger(string $n, int $v) { $this->attributes[$n] ??= $v; }
+    protected function ReadAttributeInteger(string $n): int { return $this->attributes[$n]; }
+    protected function WriteAttributeInteger(string $n, int $v) { $this->attributes[$n] = $v; }
     protected function ConnectParent(string $guid) {}
     protected function RegisterVariableInteger(string $i, string $n, string $p = '', int $pos = 0) { $this->vars[$i] ??= ['type' => 'int', 'value' => 0]; $this->names[crc32($i)] ??= $n; }
     protected function RegisterVariableFloat(string $i, string $n, string $p = '', int $pos = 0) { $this->vars[$i] ??= ['type' => 'float', 'value' => 0.0]; $this->names[crc32($i)] ??= $n; }
