@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * Zyklustest ModBusCollector::Collect() mit eingespeisten Rohwerten (ohne Symcon, ohne Modbus)
- * Version: v4
- * Erstellt: 29.12.2026, 10:37
+ * Version: v5
+ * Erstellt: 29.12.2026, 13:55
  *
  * Aufruf:  php tests/test_collector_module.php
  */
@@ -148,7 +148,7 @@ $m->props['WordOrder'] = 'lohi';
 $m->parentActive = true;
 $m->responses = [100 => hex2bin('040456781234')];
 $m->Collect();
-check('gateway: Anfrage, Anzahl an UINT32 angehoben', $m->requests[0], ['DataID' => '{E310B701-4AE7-458E-B618-EC13A1A6F6A8}', 'Function' => 4, 'Address' => 100, 'Quantity' => 2, 'Data' => '']);
+check('gateway: Anfrage, Anzahl folgt aus dem Datentyp', $m->requests[0], ['DataID' => '{E310B701-4AE7-458E-B618-EC13A1A6F6A8}', 'Function' => 4, 'Address' => 100, 'Quantity' => 2, 'Data' => '']);
 check('gateway: Wert mit lo-hi', $m->vars['U']['value'], 305419896);
 check('gateway: Timeout trifft nur ein Register', $m->vars['StatusFlag']['value'], CollectorLogic::S_WARN);
 check('gateway: schreibender FC wird nie gesendet', array_column($m->requests, 'Function'), [4, 3]);
@@ -156,9 +156,64 @@ check('gateway: Info', $m->vars['StatusInfo']['value'], 'Warnung: T keine Daten 
 
 // ---- "Werte jetzt lesen" schreibt nichts ----
 $writes = count($m->writes);
+$GLOBALS['IPS_INSTANCES'] = [1 => 102, 700 => 102, 800 => 200];
+$GLOBALS['IPS_CONNECTIONS'] = [1 => 700, 700 => 800];
+$m->responses[200] = hex2bin('0304fff6'); // Byte-Count passt nicht
 $m->TestRead();
-check('testread: Anzeige', $m->form['TestResult']['caption'], "U: OK, Wert 305419896, Rohwert 305419896\nT: keine Daten\nW: nicht auswertbar");
-check('testread: nichts geschrieben', count($m->writes), $writes);
+$log = preg_replace('/\d+ ms|\d\d:\d\d:\d\d|\d+\.\d s/', '#', $m->form['TestResult']['caption']);
+check('test: Protokoll', explode("\n", $log), [
+    'Test gestartet um #, 3 Register. Es wird nichts geschrieben.',
+    '',
+    'Verbindung über „Objekt 700“ (700) ... erfolgreich',
+    'Verbindung über „Objekt 800“ (800) ... FEHLER: Instanz ist gestört (Status 200)',
+    '',
+    '[1/3] U (Pflicht)',
+    'Rufe Register 100 mit Function Code 04 (Input Register) ab, 2 Register ... erfolgreich nach #, Antwort 04 04 56 78 12 34',
+    'Wandle Antwort in UINT32 um (Big-Endian, niedriges Wort zuerst) ... erfolgreich: Rohwert 305419896 dez / 12345678 hex',
+    'Prüfe Rohwert ... übersprungen, keine Prüfung eingestellt',
+    'Übernehme Rohwert als int ... erfolgreich: 305419896',
+    'Ergebnis: OK, Ausgabewert 305419896',
+    '',
+    '[2/3] T (optional)',
+    'Rufe Register 200 mit Function Code 03 (Holding Register) ab, 1 Register ... erfolgreich nach #, Antwort 03 04 FF F6',
+    'FEHLER: Antwortlänge passt nicht zu INT16: 0304fff6',
+    'Abbruch: nicht auswertbar, der alte Wert bliebe stehen',
+    '',
+    '[3/3] W (optional)',
+    'FEHLER: nur Function Code 03 und 04 erlaubt, eingestellt ist 6',
+    'Abbruch: nicht auswertbar, der alte Wert bliebe stehen',
+    '',
+    'Fertig nach #: 1 von 3 Registern OK, _status wäre „Warnung“.',
+]);
+check('test: nichts geschrieben', count($m->writes), $writes);
+
+// Prüfung, Formel und Ausfall im Protokoll; negativer Rohwert als Hex
+$m = make('ModBusCollector', [
+    ['Name' => 'A', 'Mandatory' => true, 'Address' => 1, 'DataType' => 'INT16', 'PruefRegel' => 'bereich', 'PruefParam' => '0,100', 'Formel' => '$v / 10'],
+    ['Name' => 'B', 'Mandatory' => true, 'Address' => 1, 'DataType' => 'INT16', 'Formel' => '$v / 0'],
+    ['Name' => 'C', 'Mandatory' => true, 'Address' => 9],
+]);
+$m->parentActive = true;
+$m->responses = [1 => hex2bin('0302fff6')];
+$m->TestRead();
+$log = $m->form['TestResult']['caption'];
+foreach ([
+    'Rohwert -10 dez / FFF6 hex',
+    'Prüfe Rohwert, Wertebereich 0,100 ... FEHLER: außerhalb Plausibilität',
+    'Rechne um mit $v / 10 als float ... erfolgreich: -1',
+    'Rechne um mit $v / 0 als float ... FEHLER: Division by zero',
+    'keine Antwort vom Gerät',
+    'Abbruch: keine Daten, der alte Wert bliebe stehen',
+] as $line) {
+    check("test: enthält $line", strpos($log, $line) !== false, true);
+}
+$m->Collect();
+check('test: Zyklus danach schreibt wieder', end($m->writes), 'SnapshotReady');
+check('test: Zyklus lässt das Protokoll stehen', $m->form['TestResult']['caption'], $log);
+
+$m = make('ModBusCollector', []);
+$m->TestRead();
+check('test: ohne Register', strpos($m->form['TestResult']['caption'], 'Abbruch: keine Register') !== false, true);
 
 // ---- Vorhandene Symcon-Variable als Quelle ----
 $GLOBALS['IPS_VARS'] = [
@@ -173,8 +228,46 @@ $m->Collect();
 check('variable: Wert', $m->vars['Frisch']['value'], 21.5);
 check('variable: Boolean als Zahl, Alter aus', $m->vars['OhneAlter']['value'], 1.0);
 $m->TestRead();
-check('variable: Qualitaeten', $m->form['TestResult']['caption'],
-    "Frisch: OK, Wert 21.5, Rohwert 21.5\nAlt: keine Daten\nOhneAlter: OK, Wert 1, Rohwert 1\nEigene: nicht auswertbar\nFehlt: nicht auswertbar");
+$log = $m->form['TestResult']['caption'];
+foreach ([
+    'Lese Variable „Objekt 501“ (501) ... erfolgreich: Rohwert 21.5, aktualisiert vor 60 s',
+    'Lese Variable „Objekt 502“ (502) ... FEHLER: seit 600 s nicht aktualisiert, erlaubt sind 180 s',
+    'FEHLER: Quellvariable 504 gehört zum Collector selbst',
+    'FEHLER: Quellvariable 999 gibt es nicht',
+    '2 von 5 Registern OK',
+] as $line) {
+    check("variable: enthält $line", strpos($log, $line) !== false, true);
+}
+check('variable: ohne Modbus-Register kein Verbindungstest', strpos($log, 'Verbindung'), false);
+
+// ---- Formular: Dialog passt zu Quelle und Pruefregel ----
+$form = json_decode($m->GetConfigurationForm(), true);
+$find = function (array $items, string $name) use (&$find) {
+    foreach ($items as $item) {
+        if (($item['name'] ?? '') === $name) {
+            return $item;
+        }
+        $found = isset($item['items']) ? $find($item['items'], $name) : null;
+        if ($found !== null) {
+            return $found;
+        }
+    }
+    return null;
+};
+$list = $find($form['elements'], 'Registers');
+// Das Dialog-Skript so ausfuehren, wie Symcon es tut: ausserhalb des Moduls
+function MBC_UIRegisterForm(int $id, string $type, string $rule): string { return $GLOBALS['IPS_MODULE']->UIRegisterForm($type, $rule); }
+$open = function (array $Registers) use ($list) { $id = 1; return eval($list['form']); };
+$dialog = $open(['InputType' => 'modbus', 'PruefRegel' => 'aus']);
+check('dialog: Modbus-Felder', [$find($dialog, 'PanelModbus')['visible'], $find($dialog, 'PanelVariable')['visible'], $find($dialog, 'PruefParam')['visible']], [true, false, false]);
+$dialog = $open(['InputType' => 'ips_variable', 'PruefRegel' => 'bereich']);
+check('dialog: Quellvariable', [$find($dialog, 'PanelModbus')['visible'], $find($dialog, 'PanelVariable')['visible'], $find($dialog, 'PruefParam')['caption']], [false, true, 'Kleinster und größter Rohwert']);
+$m->UISourceChanged('ips_variable');
+$m->UIRuleChanged('aus');
+check('dialog: Umschalten', [$m->form['PanelModbus']['visible'], $m->form['PanelVariable']['visible'], $m->form['PruefParam']['visible']], [false, true, false]);
+foreach ($list['columns'] as $column) {
+    check('dialog: Feld fuer Spalte ' . $column['name'], $find($dialog, $column['name']) !== null, true);
+}
 
 // ---- Export und Import ----
 function import(ModBusCollector $m, string $json): string

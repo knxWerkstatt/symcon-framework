@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v4
- * Erstellt: 29.12.2026, 10:37
+ * Version: v5
+ * Erstellt: 29.12.2026, 13:54
  * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
  * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector
  */
@@ -28,7 +28,7 @@ function IPS_ObjectExists(int $id): bool { return IPS_VariableExists($id) || IPS
 function GetValue(int $id) { return $GLOBALS['IPS_VARS'][$id]['value']; }
 function GetValueFormatted(int $id): string { return $GLOBALS['IPS_VARS'][$id]['text']; }
 function IPS_GetVariable(int $id): array { return ['VariableUpdated' => $GLOBALS['IPS_VARS'][$id]['updated']]; }
-function IPS_GetInstance(int $id): array { return ['InstanceStatus' => $GLOBALS['IPS_INSTANCES'][$id]]; }
+function IPS_GetInstance(int $id): array { return ['InstanceStatus' => $GLOBALS['IPS_INSTANCES'][$id] ?? 102, 'ConnectionID' => $GLOBALS['IPS_CONNECTIONS'][$id] ?? 0]; }
 function IPS_VariableProfileExists(string $n): bool { return false; }
 function IPS_CreateVariableProfile(string $n, int $t) {}
 function IPS_SetVariableProfileIcon(string $n, string $i) {}
@@ -37,7 +37,7 @@ function IPS_SetVariableProfileAssociation(string $n, $v, string $t, string $i, 
 // Eigene Variablen der Modulinstanz in $IPS_MODULE: Objekt-ID = crc32 des Idents
 function IPS_GetChildrenIDs(int $id): array { return array_map('crc32', array_keys($GLOBALS['IPS_MODULE']->vars)); }
 function IPS_GetObject(int $id): array { return ['ObjectType' => OBJECTTYPE_VARIABLE, 'ObjectIdent' => array_column(array_map(fn ($i) => [crc32($i), $i], array_keys($GLOBALS['IPS_MODULE']->vars)), 1, 0)[$id]]; }
-function IPS_GetName(int $id): string { return $GLOBALS['IPS_MODULE']->names[$id]; }
+function IPS_GetName(int $id): string { return $GLOBALS['IPS_MODULE']->names[$id] ?? 'Objekt ' . $id; }
 function IPS_SetName(int $id, string $n) { $GLOBALS['IPS_MODULE']->names[$id] = $n; }
 function IPS_GetParent(int $id): int { return $GLOBALS['IPS_VARS'][$id]['parent'] ?? 0; }
 function IPS_GetConfiguration(int $id): string { return json_encode($GLOBALS['IPS_MODULE']->props); }
