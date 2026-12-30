@@ -1,0 +1,64 @@
+{
+    "elements": [
+        { "type": "Label", "name": "VersionInfo", "caption": "" },
+        {
+            "type": "ExpansionPanel",
+            "caption": "So arbeitet der LoggerVariablen",
+            "items": [
+                { "type": "Label", "caption": "Zeichnet zur Fehlersuche jede Aktualisierung der gewählten Variablen auf, auch wenn sich der Wert nicht geändert hat. Alle Variablen stehen zeitlich sortiert in einer CSV-Datei, die du hier im Formular herunterlädst. Die Variablen müssen nicht archiviert sein." },
+                { "type": "Label", "caption": "Spalten: Zeit; ID; Name (mit Pfad im Objektbaum); Wert; Ereignis. Ereignis: \"Start\" = Stand beim Start, \"geändert\" oder \"gleich\" = Aktualisierung, \"Ende\" = warum die Aufzeichnung endete. Kommazahlen stehen mit Punkt." },
+                { "type": "Label", "caption": "Für bereits archivierte Werte gibt es das Symcon-Modul \"CSV ZIP Export\"." }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "1. Variablen",
+            "expanded": true,
+            "items": [
+                { "type": "Label", "caption": "Welche Variablen sollen aufgezeichnet werden? Änderungen erst übernehmen, dann starten." },
+                {
+                    "type": "List",
+                    "name": "Variables",
+                    "rowCount": 10,
+                    "add": true,
+                    "delete": true,
+                    "columns": [
+                        { "caption": "Variable", "name": "VariableID", "width": "auto", "add": 0, "edit": { "type": "SelectVariable" } }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "2. Grenzen",
+            "items": [
+                { "type": "NumberSpinner", "name": "MaxHours", "caption": "Automatisches Ende nach", "suffix": " Stunden", "minimum": 1, "maximum": 720, "width": "600px" },
+                { "type": "Label", "caption": "Danach stoppt die Aufzeichnung von selbst, damit sie nicht vergessen weiterläuft." },
+                { "type": "NumberSpinner", "name": "MaxSizeMB", "caption": "Maximale Dateigröße", "suffix": " MB", "minimum": 1, "maximum": 20, "width": "600px" },
+                { "type": "Label", "caption": "Ist die Datei voll, stoppt die Aufzeichnung. Es wird nichts Älteres überschrieben. 1 MB sind grob 10.000 Zeilen." }
+            ]
+        }
+    ],
+    "actions": [
+        { "type": "Label", "name": "State", "caption": "" },
+        {
+            "type": "RowLayout",
+            "items": [
+                { "type": "Button", "caption": "Aufzeichnung starten", "confirm": "Eine vorhandene Aufzeichnung wird dabei gelöscht. Starten?", "onClick": "LGV_Start($id);" },
+                { "type": "Button", "caption": "Stoppen", "onClick": "LGV_Stop($id);" }
+            ]
+        },
+        { "type": "Label", "caption": "Herunterladen geht auch während der Aufzeichnung. Große Aufzeichnungen sind in Teile zerlegt, weil Symcon die Downloadgröße begrenzt." },
+        {
+            "type": "RowLayout",
+            "items": [
+                { "type": "NumberSpinner", "name": "Part", "caption": "Teil", "value": 1, "minimum": 1 },
+                { "type": "Button", "name": "DownloadButton", "caption": "Herunterladen", "download": "Variablen_Log.zip", "onClick": "echo LGV_Download($id, $Part);" }
+            ]
+        }
+    ],
+    "status": [
+        { "code": 102, "icon": "active", "caption": "Aktiv" },
+        { "code": 104, "icon": "inactive", "caption": "Keine Variable gewählt" }
+    ]
+}
