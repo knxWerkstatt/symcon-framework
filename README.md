@@ -1,6 +1,6 @@
 # Symcon AddOns
 
-v7 · 29.12.2026, 16:31 · Hannes Hacker - KNX Werkstatt
+v8 · 30.12.2026, 08:36 · Hannes Hacker - KNX Werkstatt
 
 Wiederverwendbare AddOns für IP-Symcon (KNX Werkstatt). Installation über Module Control mit der URL dieses Repos.
 
@@ -9,6 +9,7 @@ Wiederverwendbare AddOns für IP-Symcon (KNX Werkstatt). Installation über Modu
 | KachelEnergiefluss | HTML-Kachel Energiefluss: Erzeuger oben, Gebäude links, Verbraucher rechts, Speicher/Netz unten; Ampel je Quelle | v1 |
 | CollectorModBus (bis Build 19 ModBusCollector) | Collector für Modbus-Register, Kind des ModBus-Gateways: lesen, prüfen, umrechnen, Status für das ganze Gerät | Entwicklung: Modbus-Lesen am Gerät noch ungeprüft |
 | CollectorCommon | Collector für vorhandene Symcon-Variablen, ohne Gateway, auch einzelne Werte aus JSON-Texten (MQTT-Geräte): läuft bei jeder Aktualisierung und im Kontroll-Intervall, sonst gleich | Entwicklung: in Symcon noch ungeprüft |
+| LoggerVariablen | Fehlersuche: zeichnet jede Aktualisierung gewählter Variablen auf, Download als CSV (ZIP) im Formular, endet von selbst (Zeit, Dateigröße) | Entwicklung: in Symcon noch ungeprüft |
 
 Beide Collectoren nutzen denselben Kern in `libs/` (`CollectorBase.php`, `CollectorLogic.php`, `CollectorForm.json`). Ein Modul liefert nur seine Quelle: `readRegister()` und `form_source.json`.
 
@@ -22,4 +23,5 @@ Konzept, Nachrichtenvertrag und anlagenbezogene Variablenlisten liegen nicht im 
 php tests/test_energiefluss.php
 php tests/test_collector_logic.php
 php tests/test_collector_module.php
+php tests/test_logger_variablen.php
 ```

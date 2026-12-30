@@ -5,8 +5,9 @@ declare(strict_types=1);
 /**
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v9
- * Erstellt: 29.12.2026, 16:38
+ * Version: v10
+ * Erstellt: 30.12.2026, 08:36
+ * v10: Buffer, Destroy, IPS_GetKernelDir, IPS_GetLocation (LoggerVariablen)
  * v9: GetValue der Instanz
  * v8: GetTimerInterval, Semaphore, ReloadForm (CollectorCommon)
  * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
@@ -39,6 +40,8 @@ function IPS_SetVariableProfileAssociation(string $n, $v, string $t, string $i, 
 // Eigene Variablen der Modulinstanz in $IPS_MODULE: Objekt-ID = crc32 des Idents
 function IPS_GetChildrenIDs(int $id): array { return array_map('crc32', array_keys($GLOBALS['IPS_MODULE']->vars)); }
 function IPS_GetObject(int $id): array { return ['ObjectType' => OBJECTTYPE_VARIABLE, 'ObjectIdent' => array_column(array_map(fn ($i) => [crc32($i), $i], array_keys($GLOBALS['IPS_MODULE']->vars)), 1, 0)[$id]]; }
+function IPS_GetKernelDir(): string { return $GLOBALS['IPS_KERNELDIR']; }
+function IPS_GetLocation(int $id): string { return $GLOBALS['IPS_VARS'][$id]['location'] ?? 'Objekt ' . $id; }
 function IPS_GetName(int $id): string { return $GLOBALS['IPS_MODULE']->names[$id] ?? 'Objekt ' . $id; }
 function IPS_SetName(int $id, string $n) { $GLOBALS['IPS_MODULE']->names[$id] = $n; }
 function IPS_GetParent(int $id): int { return $GLOBALS['IPS_VARS'][$id]['parent'] ?? 0; }
@@ -71,6 +74,10 @@ class IPSModule
     public function Create() {}
     public function ApplyChanges() {}
     public function MessageSink($TimeStamp, $SenderID, $Message, $Data) {}
+    public function Destroy() {}
+    public array $buffers = [];
+    protected function GetBuffer(string $n): string { return $this->buffers[$n] ?? ''; }
+    protected function SetBuffer(string $n, string $v) { $this->buffers[$n] = $v; }
     protected function RegisterPropertyString(string $n, string $v) { $this->props[$n] ??= $v; }
     protected function RegisterPropertyInteger(string $n, int $v) { $this->props[$n] ??= $v; }
     protected function RegisterPropertyFloat(string $n, float $v) { $this->props[$n] ??= $v; }
