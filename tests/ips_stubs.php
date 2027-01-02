@@ -5,9 +5,12 @@ declare(strict_types=1);
 /**
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v7
- * Erstellt: 29.12.2026, 16:10
- * v7: IPS_GetObjectIDByIdent, Ident je Testvariable (KachelEnergiefluss)
+ * Version: v11
+ * Erstellt: 02.01.2027, 13:36
+ * v11: Zusammenführung: IPS_GetObjectIDByIdent und Ident je Testvariable (KachelEnergiefluss)
+ * v10: Buffer, Destroy, IPS_GetKernelDir, IPS_GetLocation (LoggerVariablen)
+ * v9: GetValue der Instanz
+ * v8: GetTimerInterval, Semaphore, ReloadForm (CollectorCommon)
  * v3: IPS_GetKernelVersion, SetVisualizationType merkt sich den Typ (KachelEnergiefluss)
  * v2: Variablen, Attribute, Profile, Debug/Log fuer ModBusCollector
  */
@@ -38,6 +41,8 @@ function IPS_SetVariableProfileAssociation(string $n, $v, string $t, string $i, 
 // Eigene Variablen der Modulinstanz in $IPS_MODULE: Objekt-ID = crc32 des Idents
 function IPS_GetChildrenIDs(int $id): array { return array_map('crc32', array_keys($GLOBALS['IPS_MODULE']->vars)); }
 function IPS_GetObject(int $id): array { return ['ObjectType' => OBJECTTYPE_VARIABLE, 'ObjectIdent' => array_column(array_map(fn ($i) => [crc32($i), $i], array_keys($GLOBALS['IPS_MODULE']->vars)), 1, 0)[$id]]; }
+function IPS_GetKernelDir(): string { return $GLOBALS['IPS_KERNELDIR']; }
+function IPS_GetLocation(int $id): string { return $GLOBALS['IPS_VARS'][$id]['location'] ?? 'Objekt ' . $id; }
 function IPS_GetName(int $id): string { return $GLOBALS['IPS_MODULE']->names[$id] ?? 'Objekt ' . $id; }
 function IPS_SetName(int $id, string $n) { $GLOBALS['IPS_MODULE']->names[$id] = $n; }
 function IPS_GetParent(int $id): int { return $GLOBALS['IPS_VARS'][$id]['parent'] ?? 0; }
@@ -55,6 +60,9 @@ function IPS_GetObjectIDByIdent(string $ident, int $parent)
 function IPS_GetConfiguration(int $id): string { return json_encode($GLOBALS['IPS_MODULE']->props); }
 function IPS_SetProperty(int $id, string $n, $v) { $GLOBALS['IPS_MODULE']->props[$n] = $v; }
 function IPS_ApplyChanges(int $id) { $GLOBALS['IPS_MODULE']->ApplyChanges(); }
+
+function IPS_SemaphoreEnter(string $n, int $ms): bool { return true; }
+function IPS_SemaphoreLeave(string $n): bool { return true; }
 
 class IPSModule
 {
@@ -77,6 +85,11 @@ class IPSModule
 
     public function Create() {}
     public function ApplyChanges() {}
+    public function MessageSink($TimeStamp, $SenderID, $Message, $Data) {}
+    public function Destroy() {}
+    public array $buffers = [];
+    protected function GetBuffer(string $n): string { return $this->buffers[$n] ?? ''; }
+    protected function SetBuffer(string $n, string $v) { $this->buffers[$n] = $v; }
     protected function RegisterPropertyString(string $n, string $v) { $this->props[$n] ??= $v; }
     protected function RegisterPropertyInteger(string $n, int $v) { $this->props[$n] ??= $v; }
     protected function RegisterPropertyFloat(string $n, float $v) { $this->props[$n] ??= $v; }
@@ -87,6 +100,7 @@ class IPSModule
     protected function ReadPropertyBoolean(string $n): bool { return (bool) $this->props[$n]; }
     protected function RegisterTimer(string $n, int $ms, string $script) { $this->timers[$n] = $ms; }
     protected function SetTimerInterval(string $n, int $ms) { $this->timers[$n] = $ms; }
+    protected function GetTimerInterval(string $n): int { return $this->timers[$n]; }
     public $visType = null;
     protected function SetVisualizationType(int $t) { $this->visType = $t; }
     protected function SetStatus(int $s) { $this->status = $s; }
@@ -114,6 +128,7 @@ class IPSModule
         $this->vars[$i]['value'] = $v;
         $this->writes[] = $i;
     }
+    protected function GetValue(string $i) { return $this->vars[$i]['value']; }
     protected function SendDebug(string $m, string $d, int $f) {}
     protected function LogMessage(string $t, int $type) { $this->log[] = [$t, $type]; }
     protected function GetIDForIdent(string $i): int { return crc32($i); }
@@ -124,6 +139,7 @@ class IPSModule
         $this->requests[] = $request;
         return $this->responses[$request['Address']] ?? false;
     }
+    protected function ReloadForm() { $this->form = []; }
     protected function UpdateFormField(string $n, string $p, $v) { $this->form[$n][$p] = $v; }
 }
 

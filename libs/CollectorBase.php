@@ -2,54 +2,52 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/AddOnVersion.php';
 require_once __DIR__ . '/CollectorLogic.php';
 
 /**
  * Hannes Hacker - KNX Werkstatt
- * ModBus Collector - Geraetemodul (Stufen 1-4 je Register, Geraete-Status, Config Export/Import)
- * Version: v7
- * Erstellt: 29.12.2026, 14:27
+ * CollectorBase - gemeinsamer Kern aller Collector-Module (Zyklus, Pruefung, Umrechnung, Status,
+ * Testmodus, Formular, Export/Import). Ein Modul liefert nur seine Quelle: readRegister(), die
+ * Konstanten unten und form_source.json mit den quellenspezifischen Formularteilen.
+ * Version: v2
+ * Erstellt: 29.12.2026, 16:38
+ * v2: CollectOnce, ein echter Lauf mit Schreiben, auch im Testmodus. Versionszeile oben im Formular
+ * v1: aus ModBusCollector/module.php v7 herausgeloest
  *
- * Siehe Feinkonzept v3 (EMS_Collector_Feinkonzept.md):
- * Stufen 1-4 je Register, Register-Qualitaet intern, Geraete-Status-Aggregat
- * (mandatory), Ausgabe je Register = nur der Wert.
+ * Die oeffentlichen Methoden stehen je Modul mit dessen Prefix bereit (MBC_Collect, COC_Collect ...).
  */
 
-class ModBusCollector extends IPSModule
+abstract class CollectorBase extends IPSModule
 {
-    // GUID des ModBus-Gateway-Splitters (Parent), zum automatischen Verbinden
-    private const GATEWAY_GUID = '{A5F663AB-C400-4FE5-B207-4D67CC030564}';
+    // Vom Modul festzulegen
+    protected const PREFIX = '';            // wie in module.json
+    protected const MODULE = '';            // Modulname, steht auch in der Exportdatei
+    protected const IMPORT_MODULES = [];    // weitere Modulnamen, deren Exportdateien 1:1 passen
+    protected const SOURCE_DIR = '';        // Ordner mit form_source.json
+    protected const RUN_PANEL = '';         // Titel des Bereichs mit dem Intervall
+    protected const DEFAULT_INTERVAL = 0;   // ms
+    protected const SOURCE_PROPERTIES = []; // eigene Properties fuer Export/Import
 
-    // Datentyp fuer Anfragen an das ModBus-Gateway (siehe parentRequirements in module.json)
-    private const GATEWAY_TX = '{E310B701-4AE7-458E-B618-EC13A1A6F6A8}';
+    // Properties, die jeder Collector hat
+    private const BASE_PROPERTIES = ['PollInterval', 'LogLevel', 'Registers'];
 
-    // Properties fuer Export/Import
-    private const CONFIG_PROPERTIES = ['PollInterval', 'ByteOrder', 'WordOrder', 'WarnSeconds', 'ErrorSeconds', 'ReconnectEnable', 'LogLevel', 'Registers'];
-
-    // Laenger darf ein Lauf nicht auf stumme Geraete warten, sonst bricht PHP ihn ohne Status ab
-    private const MAX_RUN_SECONDS = 20;
-
-    // Idents der eigenen Variablen, fuer Register gesperrt
-    private const RESERVED_IDENTS = ['StatusFlag', 'StatusInfo', 'SnapshotReady'];
+    // Idents der eigenen Variablen, fuer Werte gesperrt. Vertrag mit KachelEnergiefluss, nicht aendern
+    protected const RESERVED_IDENTS = ['StatusFlag', 'StatusInfo', 'SnapshotReady'];
 
     // Nur waehrend eines Laufs gueltig
-    private float $runStart = 0.0;
-    private ?array $testLog = null; // Protokollzeilen von TestRead, null = normaler Zyklus
+    protected float $runStart = 0.0;
+    protected ?array $testLog = null; // Protokollzeilen von TestRead, null = normaler Zyklus
 
     public function Create(): void
     {
         parent::Create();
 
         // --- Geraeteebene (Feinkonzept Abschnitt 12) ---
-        $this->RegisterPropertyInteger('PollInterval', 2000);
-        $this->RegisterPropertyString('ByteOrder', 'big');
-        $this->RegisterPropertyString('WordOrder', 'hilo');
-        $this->RegisterPropertyInteger('WarnSeconds', 20);
-        $this->RegisterPropertyInteger('ErrorSeconds', 120);
-        $this->RegisterPropertyBoolean('ReconnectEnable', false); // V2
+        $this->RegisterPropertyInteger('PollInterval', static::DEFAULT_INTERVAL);
         $this->RegisterPropertyInteger('LogLevel', 3);
 
-        // Registerliste als JSON-Array (Schema siehe form.json / Feinkonzept)
+        // Registerliste als JSON-Array (Schema siehe CollectorForm.json / Feinkonzept)
         $this->RegisterPropertyString('Registers', '[]');
 
         // Interner State je Quelle: last_ok_ts und letzte Qualitaet
@@ -59,10 +57,7 @@ class ModBusCollector extends IPSModule
         $this->RegisterAttributeInteger('TestMode', -1);
 
         // Timer fuer den zyklischen Lauf
-        $this->RegisterTimer('Collect', 0, 'MBC_Collect($_IPS[\'TARGET\']);');
-
-        // Als Kind des ModBus-Gateways verbinden
-        $this->ConnectParent(self::GATEWAY_GUID);
+        $this->RegisterTimer('Collect', 0, static::PREFIX . '_Collect($_IPS[\'TARGET\']);');
     }
 
     public function ApplyChanges(): void
@@ -85,15 +80,43 @@ class ModBusCollector extends IPSModule
 
     public function GetConfigurationForm(): string
     {
-        $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true);
+        $form = $this->loadForm();
         // Der Dialog wird je Zeile passend aufgebaut. Das Skript laeuft ausserhalb des Moduls, daher ueber den Prefix.
-        $dialog = "return json_decode(MBC_UIRegisterForm(\$id, \$Registers['InputType'] ?? 'modbus', \$Registers['PruefRegel'] ?? 'aus'), true);";
+        $dialog = "return json_decode(" . static::PREFIX . "_UIRegisterForm(\$id, \$Registers['InputType'] ?? '', \$Registers['PruefRegel'] ?? 'aus'), true);";
         self::editFormItem($form['elements'], 'Registers', ['form' => $dialog]);
-        foreach ($this->testModeFields() as $name => $values) {
+        $version = AddOnVersion::line([static::MODULE => static::SOURCE_DIR . '/module.php', 'Kern' => __FILE__]);
+        self::editFormItem($form['elements'], 'VersionInfo', ['caption' => $version]);
+        foreach (array_merge($this->testModeFields(), $this->sourceFormFields()) as $name => $values) {
             self::editFormItem($form['elements'], $name, $values);
             self::editFormItem($form['actions'], $name, $values);
         }
         return (string) json_encode($form);
+    }
+
+    /** Gemeinsames Formular mit den Teilen des Moduls: {"insert": "x"} wird durch den Abschnitt x ersetzt. */
+    private function loadForm(): array
+    {
+        $read = fn (string $file) => json_decode(str_replace(
+            ['{{PREFIX}}', '{{MODULE}}'],
+            [static::PREFIX, static::MODULE],
+            (string) file_get_contents($file)
+        ), true);
+        return self::insertParts($read(__DIR__ . '/CollectorForm.json'), $read(static::SOURCE_DIR . '/form_source.json'));
+    }
+
+    private static function insertParts(array $node, array $parts): array
+    {
+        $result = [];
+        foreach ($node as $key => $value) {
+            if (is_array($value) && isset($value['insert'])) {
+                array_push($result, ...$parts[$value['insert']]);
+            } elseif (is_int($key)) {
+                $result[] = is_array($value) ? self::insertParts($value, $parts) : $value;
+            } else {
+                $result[$key] = is_array($value) ? self::insertParts($value, $parts) : $value;
+            }
+        }
+        return $result;
     }
 
     // =========================================================================
@@ -111,7 +134,7 @@ class ModBusCollector extends IPSModule
         $this->updateFields($this->testModeFields());
     }
 
-    private function isTestMode(): bool
+    protected function isTestMode(): bool
     {
         return $this->ReadAttributeInteger('TestMode') === 1;
     }
@@ -127,62 +150,47 @@ class ModBusCollector extends IPSModule
         }
     }
 
-    /** Anzeige des Testmodus in den Bereichen Verbindung und Test. */
+    /** Anzeige des Testmodus im Bereich mit dem Intervall und im Bereich Test. */
     private function testModeFields(): array
     {
         $active = $this->isTestMode();
         $interval = $this->ReadPropertyInteger('PollInterval');
         return [
-            'PanelConnection' => ['caption' => $active ? 'Verbindung (🔴 TESTMODUS AN)' : 'Verbindung'],
+            'PanelConnection' => ['caption' => static::RUN_PANEL . ($active ? ' (🔴 TESTMODUS AN)' : '')],
             'TestModeHint'    => ['visible' => $active],
             'TestModeState'   => [
                 'caption' => $active
                     ? 'Testmodus ist AN: Keine automatische Abfrage, gelesen wird nur mit „Werte jetzt lesen“.'
-                    : 'Testmodus ist AUS: Der Collector fragt alle ' . $interval . ' ms ab und schreibt die Werte.',
+                    : 'Testmodus ist AUS: ' . $this->runText($interval),
                 'color'   => $active ? 0xC0392B : 0x3E8E41,
             ],
             'TestModeButton'  => [
                 'caption' => $active ? '🟢 Testmodus beenden, automatische Abfrage starten' : '🔴 Testmodus einschalten',
-                'onClick' => 'MBC_SetTestMode($id, ' . ($active ? 'false' : 'true') . ');',
+                'onClick' => static::PREFIX . '_SetTestMode($id, ' . ($active ? 'false' : 'true') . ');',
             ],
         ];
     }
 
     // =========================================================================
-    // Bearbeiten-Dialog der Registerliste
+    // Bearbeiten-Dialog der Liste
     // =========================================================================
 
     /** Felder des Dialogs (JSON), Bereiche passend zu Quelle und Pruefregel der Zeile. */
     public function UIRegisterForm(string $InputType, string $PruefRegel): string
     {
-        $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true);
+        $form = $this->loadForm();
         $list = self::findFormItem($form['elements'], 'Registers');
         $dialog = $list['form'];
-        foreach (array_merge($this->sourceFields($InputType), $this->ruleFields($PruefRegel)) as $name => $values) {
+        foreach (array_merge($this->sourceDialogFields($InputType), $this->ruleFields($PruefRegel)) as $name => $values) {
             self::editFormItem($dialog, $name, $values);
         }
         return (string) json_encode($dialog);
-    }
-
-    /** onChange der Quelle: nur die passenden Felder zeigen. */
-    public function UISourceChanged(string $InputType): void
-    {
-        $this->updateFields($this->sourceFields($InputType));
     }
 
     /** onChange der Pruefregel: Parameterfeld und Erklaerung anpassen. */
     public function UIRuleChanged(string $PruefRegel): void
     {
         $this->updateFields($this->ruleFields($PruefRegel));
-    }
-
-    private function sourceFields(string $inputType): array
-    {
-        $isVariable = $inputType === 'ips_variable';
-        return [
-            'PanelModbus'   => ['visible' => !$isVariable],
-            'PanelVariable' => ['visible' => $isVariable],
-        ];
     }
 
     private function ruleFields(string $regel): array
@@ -236,26 +244,82 @@ class ModBusCollector extends IPSModule
     }
 
     // =========================================================================
-    // Zyklus und Form-Buttons
+    // Vom Modul zu liefern
     // =========================================================================
 
-    public function RequestAction($Ident, $Value): void
+    /**
+     * Stufe 1: Rohwert beschaffen. null = kein frischer Read (STALE),
+     * UnexpectedValueException = Decode- oder Config-Fehler (INVALID).
+     */
+    abstract protected function readRegister(array $reg);
+
+    /** Satz fuer den Bereich Test: was der Collector ohne Testmodus tut. */
+    abstract protected function runText(int $interval): string;
+
+    /** Vor dem Test einmal pruefen, ob die Quelle insgesamt erreichbar ist (nur Protokoll). */
+    protected function traceSource(array $registers): void
     {
-        // TODO: ggf. Aktionen behandeln
     }
 
-    /**
-     * Zyklischer Lauf (Timer): je Register Stufe 1 lesen -> 2 pruefen -> 3 normieren
-     * -> 4 schreiben, danach Geraete-Status, State und als Letztes der Snapshot-Marker.
-     */
+    /** Quellenspezifische Formularwerte: [Elementname => Parameter]. */
+    protected function sourceFormFields(): array
+    {
+        return [];
+    }
+
+    /** Quellenspezifische Werte im Bearbeiten-Dialog: [Elementname => Parameter]. */
+    protected function sourceDialogFields(string $inputType): array
+    {
+        return [];
+    }
+
+    /** Grund, warum eine Zeile nicht verarbeitet wird, null = in Ordnung. */
+    protected function rowError(array $reg): ?string
+    {
+        return $reg['Conflict'] ? 'Name doppelt oder reserviert' : null;
+    }
+
+    /** Fremde Exportdatei uebersetzen: Properties fuer dieses Modul, null = Datei passt nicht. */
+    protected function convertImport(string $module, array $properties): ?array
+    {
+        return null;
+    }
+
+    // =========================================================================
+    // Lauf und Tests
+    // =========================================================================
+
+    /** Zyklischer Lauf (Timer), im Testmodus ohne Wirkung. */
     public function Collect(): void
     {
         if ($this->isTestMode()) {
             return;
         }
+        $this->testLog = null;
+        $this->runCycle(false);
+    }
+
+    /**
+     * "Einmal lesen und schreiben": genau ein echter Lauf mit Protokoll, der Testmodus bleibt wie er ist.
+     * Im Testmodus bleibt der Status dabei auf STALE: Es folgt kein weiterer Lauf, ein OK wuerde veralten.
+     */
+    public function CollectOnce(): void
+    {
+        $this->testLog = [];
+        $this->trace('Einzellauf gestartet um ' . date('H:i:s') . '. Werte werden geschrieben.');
+        $this->runCycle(true);
+        $this->trace('');
+        $this->trace(sprintf('Fertig nach %.1f s. _statusinfo: %s', microtime(true) - $this->runStart, $this->GetValue('StatusInfo')));
+    }
+
+    /**
+     * Ein Lauf: je Register Stufe 1 lesen -> 2 pruefen -> 3 normieren
+     * -> 4 schreiben, danach Geraete-Status, State und als Letztes der Snapshot-Marker.
+     */
+    private function runCycle(bool $once): void
+    {
         $now = time();
         $this->runStart = microtime(true);
-        $this->testLog = null;
         $oldState = json_decode($this->ReadAttributeString('State'), true);
         if (!is_array($oldState)) {
             $oldState = [];
@@ -267,12 +331,18 @@ class ModBusCollector extends IPSModule
             $name = $reg['Name'];
             $ident = $reg['Ident'];
 
-            if ($reg['Conflict']) {
-                // Name nicht eindeutig: nichts schreiben, aber im Geraete-Status sichtbar machen
+            if ($once) {
+                $this->trace('');
+                $this->trace($name . ' (' . ($reg['Mandatory'] ? 'Pflicht' : 'optional') . ')');
+            }
+            $error = $this->rowError($reg);
+            if ($error !== null) {
+                $this->trace('Nicht geschrieben: ' . $error);
+                // nichts schreiben, aber im Geraete-Status sichtbar machen
                 $items[] = [
                     'quality'   => CollectorLogic::Q_INVALID,
                     'mandatory' => $reg['Mandatory'],
-                    'text'      => $name . ' Name doppelt oder reserviert',
+                    'text'      => $name . ' ' . $error,
                 ];
                 continue;
             }
@@ -280,6 +350,11 @@ class ModBusCollector extends IPSModule
             [$quality, $value] = $this->processRegister($reg);
             if ($value !== null) {
                 $this->SetValue($ident, $value);
+            }
+            if ($once) {
+                $this->trace($value === null
+                    ? 'Nicht geschrieben: ' . $this->qualityLabel($quality) . ', der alte Wert bleibt stehen'
+                    : 'Geschrieben: ' . $value . ' (' . $this->qualityLabel($quality) . ')');
             }
 
             $lastOk = $quality === CollectorLogic::Q_OK ? $now : (int) ($oldState[$ident]['last_ok_ts'] ?? 0);
@@ -290,12 +365,17 @@ class ModBusCollector extends IPSModule
             $items[] = ['quality' => $quality, 'mandatory' => $reg['Mandatory'], 'text' => $text];
         }
 
-        if ($this->isTestMode()) {
+        if ($this->isTestMode() && !$once) {
             return; // waehrend des Laufs eingeschaltet: Status nicht mehr ueberschreiben
         }
         $flag = CollectorLogic::rollupStatus($items);
+        $info = $this->buildInfo($flag, $items, $now);
+        if ($this->isTestMode()) {
+            $flag = CollectorLogic::S_STALE;
+            $info = 'Testmodus, Einzellauf um ' . date('H:i:s', $now) . ': ' . $info;
+        }
         $this->SetValue('StatusFlag', $flag);
-        $this->SetValue('StatusInfo', $this->buildInfo($flag, $items, $now));
+        $this->SetValue('StatusInfo', $info);
         $this->WriteAttributeString('State', json_encode($state));
 
         // Kohaerenzgrenze fuer Konsumenten: immer der letzte Schreibvorgang des Laufs
@@ -312,17 +392,13 @@ class ModBusCollector extends IPSModule
         $this->testLog = [];
         $registers = $this->loadRegisters();
         $count = count($registers);
-        $this->trace('Test gestartet um ' . date('H:i:s') . ', ' . $count . ' Register. Es wird nichts geschrieben.');
+        $this->trace('Test gestartet um ' . date('H:i:s') . ', ' . $count . ($count === 1 ? ' Wert' : ' Werte') . '. Es wird nichts geschrieben.');
         if ($count === 0) {
-            $this->trace('Abbruch: keine Register konfiguriert. Neue Zeilen erst übernehmen, dann testen.');
+            $this->trace('Abbruch: keine Werte konfiguriert. Neue Zeilen erst übernehmen, dann testen.');
             return;
         }
 
-        $needsGateway = array_filter($registers, fn (array $reg) => ($reg['InputType'] ?? 'modbus') !== 'ips_variable') !== [];
-        if ($needsGateway) {
-            $this->trace('');
-            $this->traceConnection();
-        }
+        $this->traceSource($registers);
 
         $items = [];
         foreach ($registers as $index => $reg) {
@@ -330,8 +406,9 @@ class ModBusCollector extends IPSModule
             $this->trace(sprintf('[%d/%d] %s (%s)', $index + 1, $count, $reg['Name'], $reg['Mandatory'] ? 'Pflicht' : 'optional'));
             $quality = CollectorLogic::Q_INVALID;
             $value = null;
-            if ($reg['Conflict']) {
-                $this->trace('Prüfe Namen ... FEHLER: doppelt oder reserviert');
+            $error = $this->rowError($reg);
+            if ($error !== null) {
+                $this->trace('Prüfe Zeile ... FEHLER: ' . $error);
             } else {
                 [$quality, $value] = $this->processRegister($reg);
             }
@@ -346,7 +423,7 @@ class ModBusCollector extends IPSModule
         $okCount = count(array_filter($items, fn (array $item) => $item['quality'] === CollectorLogic::Q_OK));
         $status = [CollectorLogic::S_OK => 'OK', CollectorLogic::S_WARN => 'Warnung', CollectorLogic::S_ERROR => 'Fehler'][CollectorLogic::rollupStatus($items)];
         $this->trace('');
-        $this->trace(sprintf('Fertig nach %.1f s: %d von %d Registern OK, _status wäre „%s“.', microtime(true) - $this->runStart, $okCount, $count, $status));
+        $this->trace(sprintf('Fertig nach %.1f s: %d von %d Werten OK, _status wäre „%s“.', microtime(true) - $this->runStart, $okCount, $count, $status));
     }
 
     /** Config als JSON exportieren. Rueckgabe Data-URL, der Form-Button macht daraus den Download. */
@@ -354,11 +431,11 @@ class ModBusCollector extends IPSModule
     {
         $config = json_decode(IPS_GetConfiguration($this->InstanceID), true);
         $properties = [];
-        foreach (self::CONFIG_PROPERTIES as $name) {
+        foreach (array_merge(self::BASE_PROPERTIES, static::SOURCE_PROPERTIES) as $name) {
             $properties[$name] = $config[$name];
         }
         $properties['Registers'] = json_decode($properties['Registers'], true) ?? []; // lesbar statt JSON im JSON
-        $json = json_encode(['module' => 'ModBusCollector', 'format' => 1, 'properties' => $properties], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $json = json_encode(['module' => static::MODULE, 'format' => 1, 'properties' => $properties], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         return 'data:application/json;base64,' . base64_encode($json);
     }
 
@@ -369,23 +446,28 @@ class ModBusCollector extends IPSModule
     public function ImportConfig(string $FileContent): void
     {
         $data = json_decode((string) base64_decode($FileContent), true);
-        if (!is_array($data) || ($data['module'] ?? '') !== 'ModBusCollector' || !is_array($data['properties'] ?? null)) {
-            echo 'Import abgebrochen: keine Exportdatei des ModBus Collectors.';
+        $module = is_string($data['module'] ?? null) ? $data['module'] : '';
+        $properties = is_array($data['properties'] ?? null) ? $data['properties'] : null;
+        if ($properties !== null && $module !== static::MODULE && !in_array($module, static::IMPORT_MODULES, true)) {
+            $properties = $this->convertImport($module, $properties);
+        }
+        if ($properties === null) {
+            echo 'Import abgebrochen: die Datei enthält nichts, was der ' . static::MODULE . ' übernehmen kann.';
             return;
         }
         $current = json_decode(IPS_GetConfiguration($this->InstanceID), true);
         $new = [];
-        foreach (self::CONFIG_PROPERTIES as $name) {
-            if (!array_key_exists($name, $data['properties'])) {
+        foreach (array_merge(self::BASE_PROPERTIES, static::SOURCE_PROPERTIES) as $name) {
+            if (!array_key_exists($name, $properties)) {
                 continue; // fehlt in der Datei: bisherigen Wert behalten
             }
-            $value = $data['properties'][$name];
+            $value = $properties[$name];
             if ($name === 'Registers') {
                 $valid = is_array($value) && array_is_list($value) && count(array_filter($value, 'is_array')) === count($value);
                 $value = $valid ? json_encode($value, JSON_UNESCAPED_UNICODE) : null;
             }
             if (gettype($value) !== gettype($current[$name])) {
-                echo 'Import abgebrochen: ungueltiger Wert fuer ' . $name . '.';
+                echo 'Import abgebrochen: ungültiger Wert für ' . $name . '.';
                 return;
             }
             $new[$name] = $value;
@@ -394,14 +476,14 @@ class ModBusCollector extends IPSModule
             IPS_SetProperty($this->InstanceID, $name, $value);
         }
         IPS_ApplyChanges($this->InstanceID);
-        echo 'Import uebernommen.';
+        echo 'Import übernommen, Anzahl Werte: ' . count(json_decode($this->ReadPropertyString('Registers'), true)) . '.';
     }
 
     // =========================================================================
     // Interne Helfer (siehe Feinkonzept)
     // =========================================================================
 
-    /** Geraete-Status-Profil (Enum 0..3) sicherstellen. */
+    /** Geraete-Status-Profil (Enum 0..3) sicherstellen. Name aus dem ersten Modul, bleibt wegen vorhandener Variablen. */
     private function ensureStatusProfile(): void
     {
         $name = 'MBC.DeviceStatus';
@@ -442,7 +524,7 @@ class ModBusCollector extends IPSModule
         }
     }
 
-    /** Wert-Variable je Register anlegen (Typ aus Zieltyp), entfallene entfernen. */
+    /** Wert-Variable je Zeile anlegen (Typ aus Zieltyp), entfallene entfernen. */
     private function applyRegisterVariables(): void
     {
         $keep = self::RESERVED_IDENTS;
@@ -471,7 +553,7 @@ class ModBusCollector extends IPSModule
      * Registerliste aus der Config, ergaenzt um Ident, Mandatory (bool) und Conflict.
      * Conflict = Ident schon vergeben oder reserviert; das erste Register behaelt ihn.
      */
-    private function loadRegisters(): array
+    protected function loadRegisters(): array
     {
         $registers = json_decode($this->ReadPropertyString('Registers'), true);
         if (!is_array($registers)) {
@@ -496,7 +578,7 @@ class ModBusCollector extends IPSModule
     }
 
     /** Aus einem Registernamen einen gueltigen Symcon-Ident bilden. */
-    private function identFromName(string $name): string
+    protected function identFromName(string $name): string
     {
         $ident = preg_replace('/[^A-Za-z0-9_]/', '_', $name);
         if ($ident === '' || !preg_match('/^[A-Za-z_]/', $ident)) {
@@ -522,7 +604,7 @@ class ModBusCollector extends IPSModule
     }
 
     /** Ein Schritt im Klartext: beim Test ins Formular, sonst bei Log-Level Debug ins Debug-Fenster. */
-    private function trace(string $text): void
+    protected function trace(string $text): void
     {
         if ($this->testLog !== null) {
             $this->testLog[] = $text;
@@ -530,27 +612,6 @@ class ModBusCollector extends IPSModule
         }
         if ($text !== '' && $this->ReadPropertyInteger('LogLevel') >= 3) {
             $this->SendDebug($this->testLog !== null ? 'Test' : 'Zyklus', $text, 0);
-        }
-    }
-
-    /** Verbindungskette Collector -> Gateway -> Schnittstelle pruefen und protokollieren (nur Test). */
-    private function traceConnection(): void
-    {
-        $id = IPS_GetInstance($this->InstanceID)['ConnectionID'];
-        if ($id === 0) {
-            $this->trace('Verbindung zum ModBus-Gateway ... FEHLER: kein Gateway verbunden');
-        }
-        while ($id > 0) {
-            $instance = IPS_GetInstance($id);
-            $status = $instance['InstanceStatus'];
-            $texts = [101 => 'wird erstellt', 102 => 'aktiv', 103 => 'wird gelöscht', 104 => 'inaktiv', 105 => 'nicht erstellt'];
-            $this->trace(sprintf(
-                'Verbindung über „%s“ (%d) ... %s',
-                IPS_GetName($id),
-                $id,
-                $status === 102 ? 'erfolgreich' : 'FEHLER: Instanz ist ' . ($texts[$status] ?? 'gestört') . ' (Status ' . $status . ')'
-            ));
-            $id = $instance['ConnectionID'];
         }
     }
 
@@ -607,104 +668,6 @@ class ModBusCollector extends IPSModule
         return $norm['ok'] ? [$quality, $norm['value']] : [CollectorLogic::Q_INVALID, null];
     }
 
-    /**
-     * Stufe 1: Rohwert beschaffen. null = kein frischer Read (STALE),
-     * UnexpectedValueException = Decode- oder Config-Fehler (INVALID).
-     * protected, damit Tests Rohwerte einspeisen koennen.
-     */
-    protected function readRegister(array $reg)
-    {
-        if (($reg['InputType'] ?? 'modbus') === 'ips_variable') {
-            return $this->readVariable($reg);
-        }
-        return $this->readModbus($reg);
-    }
-
-    /** Register ueber das ModBus-Gateway lesen. */
-    private function readModbus(array $reg)
-    {
-        $function = (int) ($reg['FC'] ?? 3);
-        if ($function !== 3 && $function !== 4) {
-            // nie etwas anderes senden: FC 5, 6, 15 und 16 wuerden ins Geraet schreiben
-            throw new \UnexpectedValueException('nur Function Code 03 und 04 erlaubt, eingestellt ist ' . $function);
-        }
-        $dataType = (string) ($reg['DataType'] ?? 'UINT16');
-        $quantity = CollectorLogic::wordCount($dataType);
-        $address = (int) ($reg['Address'] ?? 0);
-        $step = sprintf(
-            'Rufe Register %d mit Function Code %02d (%s) ab, %d Register ... ',
-            $address,
-            $function,
-            $function === 3 ? 'Holding Register' : 'Input Register',
-            $quantity
-        );
-
-        if (!$this->HasActiveParent()) {
-            $this->trace($step . 'nicht gesendet: ModBus-Gateway fehlt oder ist nicht aktiv');
-            return null;
-        }
-        if (microtime(true) - $this->runStart > self::MAX_RUN_SECONDS) {
-            $this->trace($step . 'nicht gesendet: Lauf dauert schon über ' . self::MAX_RUN_SECONDS . ' s');
-            return null;
-        }
-
-        $start = microtime(true);
-        error_clear_last();
-        // @: Ausfaelle melden wir selbst ueber den Status, sonst je Lauf eine PHP-Warnung
-        $response = @$this->SendDataToParent(json_encode([
-            'DataID'   => self::GATEWAY_TX,
-            'Function' => $function,
-            'Address'  => $address,
-            'Quantity' => $quantity,
-            'Data'     => '',
-        ]));
-        $duration = (int) round((microtime(true) - $start) * 1000);
-        if (!is_string($response) || $response === '') {
-            $reason = error_get_last()['message'] ?? 'keine Antwort vom Gerät';
-            $this->trace($step . 'FEHLER nach ' . $duration . ' ms: ' . $reason);
-            return null;
-        }
-        $this->trace($step . 'erfolgreich nach ' . $duration . ' ms, Antwort ' . strtoupper(implode(' ', str_split(bin2hex($response), 2))));
-
-        $byteOrder = $this->ReadPropertyString('ByteOrder');
-        $wordOrder = $this->ReadPropertyString('WordOrder');
-        $raw = CollectorLogic::decodeResponse($response, $dataType, $byteOrder, $wordOrder);
-        $this->trace(sprintf(
-            'Wandle Antwort in %s um (%s%s) ... erfolgreich: Rohwert %s dez%s',
-            $dataType,
-            $byteOrder === 'little' ? 'Little-Endian' : 'Big-Endian',
-            $quantity === 1 ? '' : ($wordOrder === 'lohi' ? ', niedriges Wort zuerst' : ', hohes Wort zuerst'),
-            $raw,
-            is_int($raw) ? sprintf(' / %0' . (4 * $quantity) . 'X hex', $raw & (2 ** (16 * $quantity) - 1)) : ''
-        ));
-        return $raw;
-    }
-
-    /** Vorhandene Symcon-Variable als Quelle; zu alt = STALE (StaleSeconds 0 = Alter nicht pruefen). */
-    private function readVariable(array $reg)
-    {
-        $id = (int) ($reg['SourceVarID'] ?? 0);
-        if (!IPS_VariableExists($id)) {
-            throw new \UnexpectedValueException('Quellvariable ' . $id . ' gibt es nicht');
-        }
-        if (IPS_GetParent($id) === $this->InstanceID) {
-            throw new \UnexpectedValueException('Quellvariable ' . $id . ' gehört zum Collector selbst');
-        }
-        $step = sprintf('Lese Variable „%s“ (%d) ... ', IPS_GetName($id), $id);
-        $age = time() - IPS_GetVariable($id)['VariableUpdated'];
-        $staleSeconds = (int) ($reg['StaleSeconds'] ?? 180);
-        if ($staleSeconds > 0 && $age > $staleSeconds) {
-            $this->trace($step . sprintf('FEHLER: seit %d s nicht aktualisiert, erlaubt sind %d s', $age, $staleSeconds));
-            return null;
-        }
-        $value = GetValue($id);
-        if (is_bool($value)) {
-            $value = (int) $value;
-        }
-        $this->trace($step . sprintf('erfolgreich: Rohwert %s, aktualisiert vor %d s', $value, $age));
-        return $value;
-    }
-
     /** Kurztext der Qualitaet. */
     private function qualityLabel(int $quality): string
     {
@@ -754,7 +717,7 @@ class ModBusCollector extends IPSModule
     private function buildInfo(int $flag, array $items, int $now): string
     {
         if (count($items) === 0) {
-            return 'Keine Register konfiguriert';
+            return 'Keine Werte konfiguriert';
         }
         if ($flag === CollectorLogic::S_OK) {
             return 'OK: alle Quellen frisch (' . date('H:i:s', $now) . ')';

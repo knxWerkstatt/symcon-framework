@@ -6,8 +6,9 @@ declare(strict_types=1);
  * Test KachelEnergiefluss: Nachricht für eine Beispielanlage (Platzhalter-IDs, keine Kundendaten)
  * Aufruf: php tests/test_energiefluss.php [ausgabe.json]
  * Hannes Hacker - KNX Werkstatt
- * Version: v6
- * Erstellt: 29.12.2026, 16:10
+ * Version: v7
+ * Erstellt: 02.01.2027, 13:36
+ * v7: Versionszeile; Idents der Collectoren stehen jetzt in libs/CollectorBase.php
  * v6: Ampel automatisch vom Collector
  * v5: Prüfung Visualisierungstyp je Symcon-Version
  * v4: Prüfungen Dezimalkomma
@@ -216,11 +217,14 @@ $m->props['GridStatusMode'] = 'collector';
 $row();
 check('Netz vom Collector', json_decode(end($m->sent), true)['grid']['msg'], 'Fehler: Leistung');
 
-// Vertrag: die Idents müssen zum ModBusCollector im selben Repo passen
-$source = file_get_contents(__DIR__ . '/../ModBusCollector/module.php');
+// Vertrag: die Idents müssen zu den Collectoren im selben Repo passen
+$source = file_get_contents(__DIR__ . '/../libs/CollectorBase.php');
 foreach (['StatusFlag', 'StatusInfo', 'SnapshotReady'] as $ident) {
-    check("ModBusCollector legt $ident an", (bool) preg_match("/RegisterVariable\\w+\\('$ident'/", $source), true);
+    check("Collector legt $ident an", (bool) preg_match("/RegisterVariable\\w+\\('$ident'/", $source), true);
 }
+
+$form = json_decode($m->GetConfigurationForm(), true);
+check('Versionszeile im Formular', (bool) preg_match('/^KachelEnergiefluss v\d+ · .*Build \d+$/', $form['elements'][0]['caption']), true);
 
 if (isset($argv[1])) {
     file_put_contents($argv[1], json_encode($msg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));

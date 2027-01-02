@@ -1,0 +1,15 @@
+{
+    "id": "{641F7BF0-0432-4AE8-BDB6-6DB093762F9E}",
+    "name": "LoggerVariablen",
+    "type": 3,
+    "vendor": "KNX Werkstatt",
+    "aliases": [
+        "Logger Variablen",
+        "Variablen Logger"
+    ],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "LGV",
+    "url": "https://github.com/knxWerkstatt/symcon-framework"
+}

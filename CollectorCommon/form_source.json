@@ -1,0 +1,186 @@
+{
+    "intro": [
+        {
+            "type": "Label",
+            "caption": "1. Lesen: Rohwert aus einer vorhandenen Symcon-Variable holen, bei JSON den Wert hinter dem eingestellten Pfad.\n2. Prüfen: Ist der Rohwert plausibel?\n3. Umrechnen: Formel anwenden, zum Beispiel für Einheit oder Vorzeichen.\n4. Schreiben: Ergebnis in die Ausgabevariable schreiben."
+        }
+    ],
+    "run": [
+        {
+            "type": "Label",
+            "caption": "Aktualisiert sich eine Quellvariable, verarbeitet der Collector sie sofort. Aktualisierungen innerhalb einer Viertelsekunde fasst er zu einem Lauf zusammen."
+        },
+        {
+            "type": "NumberSpinner",
+            "name": "PollInterval",
+            "caption": "Kontroll-Intervall",
+            "suffix": " ms",
+            "minimum": 1000,
+            "width": "600px"
+        },
+        {
+            "type": "Label",
+            "caption": "Spätestens nach dieser Zeit läuft der Collector auch ohne Aktualisierung. Nur so fällt auf, dass eine Quelle nichts mehr liefert. 10000 ms heißt: alle 10 Sekunden."
+        }
+    ],
+    "columns": [
+        {
+            "caption": "Quellvariable",
+            "name": "SourceVarID",
+            "width": "300px",
+            "add": 0,
+            "edit": {
+                "type": "SelectVariable"
+            }
+        },
+        {
+            "caption": "JSON-Pfad",
+            "name": "JsonPath",
+            "width": "220px",
+            "add": "",
+            "edit": {
+                "type": "ValidationTextBox"
+            }
+        },
+        {
+            "caption": "Veraltet nach (s)",
+            "name": "StaleSeconds",
+            "width": "120px",
+            "add": 180
+        }
+    ],
+    "values": [],
+    "dialog": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "2. Datenquelle: Symcon-Variable",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "SelectVariable",
+                    "name": "SourceVarID",
+                    "caption": "Quellvariable",
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Aus dieser Variable kommt der Rohwert. Der Collector liest sie nur, er ändert sie nicht."
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "JsonPath",
+                    "caption": "JSON-Pfad (nur bei Textvariablen mit JSON)",
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Enthält die Variable JSON, zum Beispiel von einem MQTT-Gerät, steht hier, welcher Wert daraus gelesen wird. Beispiel: params.switch:0.apower. Listen zählen ab 0, zum Beispiel emeters.1.power. Ein Punkt im Namen selbst wird als \\. geschrieben. Am einfachsten geht es über „Werte aus JSON auswählen“ unten im Formular. Bei normalen Variablen leer lassen."
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "StaleSeconds",
+                    "caption": "Veraltet nach",
+                    "suffix": " s",
+                    "minimum": 0,
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Wurde die Variable länger nicht aktualisiert, gilt sie als ausgefallen. 0 schaltet diese Prüfung ab, sinnvoll bei Quellen, die nur bei Änderung senden. Mit JSON-Pfad zählt, wann dieser Wert zuletzt kam. Fehlt er in einer Nachricht, bleibt bis dahin der letzte Wert gültig."
+                }
+            ]
+        }
+    ],
+    "config": [
+        {
+            "type": "Label",
+            "caption": "Quellvariablen sind über ihre ID gespeichert. Auf einem anderen System nach dem Import neu auswählen."
+        },
+        {
+            "type": "Label",
+            "caption": "Auch die Exportdatei eines CollectorModBus (früher ModBusCollector) lässt sich laden. Übernommen werden daraus nur die Zeilen mit Symcon-Variable als Quelle."
+        }
+    ],
+    "monitoring": [],
+    "actions": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "Werte aus JSON auswählen",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Manche Geräte, zum Beispiel an MQTT, liefern viele Werte in einem JSON-Text. Hier wählst du die aus, die du brauchst. Alles andere ignoriert der Collector. Geänderte Einstellungen oben vorher übernehmen."
+                },
+                {
+                    "type": "SelectVariable",
+                    "name": "JsonSource",
+                    "caption": "1. Textvariable mit JSON",
+                    "width": "600px",
+                    "validVariableTypes": [
+                        3
+                    ]
+                },
+                {
+                    "type": "Button",
+                    "caption": "2. Werte im JSON suchen",
+                    "width": "600px",
+                    "onClick": "{{PREFIX}}_FindJsonValues($id, $JsonSource);"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Noch nicht gesucht.",
+                    "name": "JsonHint"
+                },
+                {
+                    "type": "List",
+                    "name": "JsonValues",
+                    "caption": "3. Gewünschte Werte anhaken",
+                    "rowCount": 12,
+                    "add": false,
+                    "delete": false,
+                    "columns": [
+                        {
+                            "caption": "Übernehmen",
+                            "name": "Use",
+                            "width": "110px",
+                            "add": false,
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        },
+                        {
+                            "caption": "JSON-Pfad",
+                            "name": "Path",
+                            "width": "auto",
+                            "add": "",
+                            "save": true
+                        },
+                        {
+                            "caption": "Aktueller Wert",
+                            "name": "Value",
+                            "width": "220px",
+                            "add": ""
+                        },
+                        {
+                            "caption": "Hinweis",
+                            "name": "State",
+                            "width": "200px",
+                            "add": ""
+                        }
+                    ],
+                    "values": []
+                },
+                {
+                    "type": "Button",
+                    "caption": "4. Angehakte Werte übernehmen",
+                    "width": "600px",
+                    "onClick": "$rows = []; foreach ($JsonValues as $row) { $rows[] = $row; } {{PREFIX}}_AddJsonValues($id, $JsonSource, json_encode($rows));"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Jeder angehakte Wert wird sofort eine Zeile im Bereich Werte und bekommt eine eigene Variable. Name, Prüfung und Formel dort anpassen. Texte wie „on“ brauchen eine Formel, zum Beispiel $v == \"on\" ? 1 : 0."
+                }
+            ]
+        }
+    ]
+}

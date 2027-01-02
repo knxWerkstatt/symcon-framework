@@ -1,0 +1,294 @@
+{
+    "intro": [
+        {
+            "type": "Label",
+            "caption": "1. Lesen: Rohwert über das ModBus-Gateway vom Gerät holen.\n2. Prüfen: Ist der Rohwert plausibel?\n3. Umrechnen: Formel anwenden, zum Beispiel für Einheit oder Vorzeichen.\n4. Schreiben: Ergebnis in die Ausgabevariable schreiben."
+        }
+    ],
+    "run": [
+        {
+            "type": "Label",
+            "caption": "Der Collector hängt an einem ModBus-Gateway. IP-Adresse, Port und Geräte-ID werden dort eingestellt."
+        },
+        {
+            "type": "NumberSpinner",
+            "name": "PollInterval",
+            "caption": "Abfrage-Intervall",
+            "suffix": " ms",
+            "minimum": 200,
+            "width": "600px"
+        },
+        {
+            "type": "Label",
+            "caption": "Abstand zwischen zwei Zyklen. 2000 ms heißt: alle 2 Sekunden werden alle Register gelesen."
+        },
+        {
+            "type": "Select",
+            "name": "ByteOrder",
+            "caption": "Byte-Reihenfolge im Register",
+            "options": [
+                {
+                    "caption": "Big-Endian (Modbus-Standard)",
+                    "value": "big"
+                },
+                {
+                    "caption": "Little-Endian",
+                    "value": "little"
+                }
+            ],
+            "width": "600px"
+        },
+        {
+            "type": "Select",
+            "name": "WordOrder",
+            "caption": "Reihenfolge der zwei Register bei 32 Bit",
+            "options": [
+                {
+                    "caption": "hohes Wort zuerst (hi-lo)",
+                    "value": "hilo"
+                },
+                {
+                    "caption": "niedriges Wort zuerst (lo-hi)",
+                    "value": "lohi"
+                }
+            ],
+            "width": "600px"
+        },
+        {
+            "type": "Label",
+            "caption": "Beide Reihenfolgen gelten für alle Register dieses Geräts. Sind 32-Bit-Werte unsinnig groß, hilft meist die andere Reihenfolge der Register."
+        }
+    ],
+    "columns": [
+        {
+            "caption": "Register",
+            "name": "Address",
+            "width": "90px",
+            "add": 0,
+            "edit": {
+                "type": "NumberSpinner"
+            }
+        },
+        {
+            "caption": "Registerart",
+            "name": "FC",
+            "width": "180px",
+            "add": 3,
+            "edit": {
+                "type": "Select",
+                "options": [
+                    {
+                        "caption": "03 Holding Register",
+                        "value": 3
+                    },
+                    {
+                        "caption": "04 Input Register",
+                        "value": 4
+                    }
+                ]
+            }
+        },
+        {
+            "caption": "Datentyp",
+            "name": "DataType",
+            "width": "100px",
+            "add": "UINT16",
+            "edit": {
+                "type": "Select",
+                "options": [
+                    {
+                        "caption": "UINT16",
+                        "value": "UINT16"
+                    },
+                    {
+                        "caption": "INT16",
+                        "value": "INT16"
+                    },
+                    {
+                        "caption": "UINT32",
+                        "value": "UINT32"
+                    },
+                    {
+                        "caption": "INT32",
+                        "value": "INT32"
+                    },
+                    {
+                        "caption": "FLOAT32",
+                        "value": "FLOAT32"
+                    }
+                ]
+            }
+        },
+        {
+            "caption": "Quelle",
+            "name": "InputType",
+            "width": "150px",
+            "add": "modbus",
+            "visible": false,
+            "save": true
+        },
+        {
+            "caption": "Quellvariable",
+            "name": "SourceVarID",
+            "width": "200px",
+            "add": 0,
+            "visible": false,
+            "save": true
+        },
+        {
+            "caption": "Veraltet nach (s)",
+            "name": "StaleSeconds",
+            "width": "120px",
+            "add": 180,
+            "visible": false,
+            "save": true
+        }
+    ],
+    "values": [
+        {
+            "type": "Label",
+            "name": "LegacyHint",
+            "caption": "",
+            "bold": true,
+            "color": 12597547,
+            "visible": false
+        }
+    ],
+    "dialog": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "2. Datenquelle: Modbus-Register",
+            "expanded": true,
+            "name": "PanelModbus",
+            "items": [
+                {
+                    "type": "NumberSpinner",
+                    "name": "Address",
+                    "caption": "Registeradresse (dezimal)",
+                    "minimum": 0,
+                    "maximum": 65535,
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Adresse aus dem Handbuch des Geräts, gezählt ab 0. Zählt das Handbuch ab 1, eins abziehen. Bei Angaben wie 40047 oder 30047 stattdessen 40001 oder 30001 abziehen, das ergibt 46."
+                },
+                {
+                    "type": "Select",
+                    "name": "FC",
+                    "caption": "Registerart (Function Code)",
+                    "options": [
+                        {
+                            "caption": "03 Holding Register",
+                            "value": 3
+                        },
+                        {
+                            "caption": "04 Input Register",
+                            "value": 4
+                        }
+                    ],
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Der Function Code sagt dem Gerät, welche Registertabelle gemeint ist. Welche gilt, steht im Handbuch. Der Collector liest nur, er schreibt nie ins Gerät."
+                },
+                {
+                    "type": "Select",
+                    "name": "DataType",
+                    "caption": "Datentyp",
+                    "options": [
+                        {
+                            "caption": "UINT16: ganze Zahl 0 bis 65.535 (1 Register)",
+                            "value": "UINT16"
+                        },
+                        {
+                            "caption": "INT16: ganze Zahl -32.768 bis 32.767 (1 Register)",
+                            "value": "INT16"
+                        },
+                        {
+                            "caption": "UINT32: große ganze Zahl ohne Vorzeichen (2 Register)",
+                            "value": "UINT32"
+                        },
+                        {
+                            "caption": "INT32: große ganze Zahl mit Vorzeichen (2 Register)",
+                            "value": "INT32"
+                        },
+                        {
+                            "caption": "FLOAT32: Kommazahl (2 Register)",
+                            "value": "FLOAT32"
+                        }
+                    ],
+                    "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "So sind die Bytes im Register zu verstehen. Daraus ergibt sich auch, wie viele Register gelesen werden. Byte- und Wort-Reihenfolge gelten für das ganze Gerät und stehen im Bereich Verbindung."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "2. Datenquelle: Symcon-Variable (wird hier nicht mehr gelesen)",
+            "expanded": true,
+            "visible": false,
+            "name": "PanelLegacy",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Symcon-Variablen verarbeitet jetzt das Modul CollectorCommon. Diese Zeile bleibt zur Übernahme stehen, wird aber nicht mehr gelesen. Danach hier löschen.",
+                    "bold": true
+                },
+                {
+                    "type": "SelectVariable",
+                    "name": "SourceVarID",
+                    "caption": "Quellvariable",
+                    "width": "600px",
+                    "enabled": false
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "StaleSeconds",
+                    "caption": "Veraltet nach",
+                    "suffix": " s",
+                    "width": "600px",
+                    "enabled": false
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "InputType",
+                    "caption": "Quelle",
+                    "visible": false
+                }
+            ]
+        }
+    ],
+    "config": [],
+    "monitoring": [
+        {
+            "type": "Label",
+            "caption": "Die folgenden Einstellungen sind vorbereitet und haben noch keine Wirkung:",
+            "italic": true
+        },
+        {
+            "type": "NumberSpinner",
+            "name": "WarnSeconds",
+            "caption": "Warnung ab",
+            "suffix": " s",
+            "width": "600px"
+        },
+        {
+            "type": "NumberSpinner",
+            "name": "ErrorSeconds",
+            "caption": "Fehler ab",
+            "suffix": " s",
+            "width": "600px"
+        },
+        {
+            "type": "CheckBox",
+            "name": "ReconnectEnable",
+            "caption": "Neu verbinden bei Dauerfehler"
+        }
+    ],
+    "actions": []
+}

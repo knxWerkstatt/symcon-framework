@@ -1,0 +1,14 @@
+{
+    "id": "{19497BEB-DC78-4700-8316-45C73D3AEF38}",
+    "name": "CollectorCommon",
+    "type": 3,
+    "vendor": "KNX Werkstatt",
+    "aliases": [
+        "Collector Common"
+    ],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "COC",
+    "url": "https://github.com/knxWerkstatt/symcon-framework"
+}

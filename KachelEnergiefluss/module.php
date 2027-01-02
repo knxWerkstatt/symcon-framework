@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../libs/AddOnVersion.php';
+
 /**
  * KachelEnergiefluss - HTML-SDK-Kachel Energiefluss (Symcon AddOns)
  * Vier Blöcke: Erzeuger oben, Gebäude links, Verbraucher rechts, Hybride (Akku, Netz) unten.
  * Teilnehmer frei konfigurierbar (Liste im Instanzformular), keine IDs im Code. Das Modul schreibt nie.
  *
  * Hannes Hacker - KNX Werkstatt
- * Version: v7
- * Erstellt: 29.12.2026, 16:10
+ * Version: v8
+ * Erstellt: 02.01.2027, 13:36
+ * v8: Versionszeile oben im Formular
  * v7: Ampel "Automatisch (vom Collector)": Status, Meldung und Stillstand kommen vom Collector, zu dem die
  *     Leistungsvariable gehört. Alle anderen Ampelgrundlagen unverändert. Ampelprüfung im Formular.
  * v6: nur Kopfkommentar, Bibliothek heißt jetzt Symcon AddOns
@@ -161,6 +164,14 @@ class KachelEnergiefluss extends IPSModule
             $lines[] = $p['Name'] . ': ' . $source . ', Ampel: ' . $labels[$row['st']] . ($row['msg'] !== null ? ' (' . $row['msg'] . ')' : '');
         }
         return count($lines) ? implode("\n", $lines) : 'Keine Teilnehmer eingetragen.';
+    }
+
+    public function GetConfigurationForm(): string
+    {
+        $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true);
+        // Erstes Element ist die Versionszeile
+        $form['elements'][0]['caption'] = AddOnVersion::line(['KachelEnergiefluss' => __FILE__]);
+        return (string) json_encode($form);
     }
 
     public function GetVisualizationTile()

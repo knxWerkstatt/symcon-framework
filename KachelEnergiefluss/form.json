@@ -1,6 +1,12 @@
 {
     "elements": [
         {
+            "type": "Label",
+            "name": "VersionInfo",
+            "caption": "",
+            "italic": true
+        },
+        {
             "type": "ExpansionPanel",
             "caption": "Hilfe zu den Einstellungen",
             "expanded": false,

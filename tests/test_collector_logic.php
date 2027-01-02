@@ -5,13 +5,14 @@ declare(strict_types=1);
 /**
  * Hannes Hacker - KNX Werkstatt
  * Logiktest fuer CollectorLogic (reines PHP, kein IPS noetig)
- * Version: v3
- * Erstellt: 29.12.2026, 09:28
+ * Version: v4
+ * Erstellt: 29.12.2026, 16:27
  *
  * Aufruf:  php tests/test_collector_logic.php
  */
 
-require_once __DIR__ . '/../ModBusCollector/CollectorLogic.php';
+require_once __DIR__ . '/../libs/CollectorLogic.php';
+require_once __DIR__ . '/../CollectorModBus/ModBusDecode.php';
 
 $pass = 0;
 $fail = 0;
@@ -32,7 +33,7 @@ $L = 'CollectorLogic';
 function decode(string $hex, string $type, string $byte = 'big', string $word = 'hilo')
 {
     try {
-        return CollectorLogic::decodeResponse(hex2bin($hex), $type, $byte, $word);
+        return ModBusDecode::decodeResponse(hex2bin($hex), $type, $byte, $word);
     } catch (UnexpectedValueException $e) {
         return 'FEHLER';
     }
