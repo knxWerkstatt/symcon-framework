@@ -5,8 +5,9 @@ declare(strict_types=1);
 /**
  * Minimale Symcon-Stubs für Tests außerhalb von Symcon (nur was die Module hier nutzen)
  * Hannes Hacker - KNX Werkstatt
- * Version: v10
- * Erstellt: 30.12.2026, 08:36
+ * Version: v11
+ * Erstellt: 02.01.2027, 13:36
+ * v11: Zusammenführung: IPS_GetObjectIDByIdent und Ident je Testvariable (KachelEnergiefluss)
  * v10: Buffer, Destroy, IPS_GetKernelDir, IPS_GetLocation (LoggerVariablen)
  * v9: GetValue der Instanz
  * v8: GetTimerInterval, Semaphore, ReloadForm (CollectorCommon)
@@ -45,6 +46,17 @@ function IPS_GetLocation(int $id): string { return $GLOBALS['IPS_VARS'][$id]['lo
 function IPS_GetName(int $id): string { return $GLOBALS['IPS_MODULE']->names[$id] ?? 'Objekt ' . $id; }
 function IPS_SetName(int $id, string $n) { $GLOBALS['IPS_MODULE']->names[$id] = $n; }
 function IPS_GetParent(int $id): int { return $GLOBALS['IPS_VARS'][$id]['parent'] ?? 0; }
+function IPS_GetObjectIDByIdent(string $ident, int $parent)
+{
+    foreach ($GLOBALS['IPS_VARS'] as $id => $var) {
+        if (($var['ident'] ?? '') === $ident && ($var['parent'] ?? 0) === $parent) {
+            return $id;
+        }
+    }
+    // wie Symcon: Warnung und false
+    trigger_error("Objekt mit Ident $ident nicht gefunden", E_USER_WARNING);
+    return false;
+}
 function IPS_GetConfiguration(int $id): string { return json_encode($GLOBALS['IPS_MODULE']->props); }
 function IPS_SetProperty(int $id, string $n, $v) { $GLOBALS['IPS_MODULE']->props[$n] = $v; }
 function IPS_ApplyChanges(int $id) { $GLOBALS['IPS_MODULE']->ApplyChanges(); }

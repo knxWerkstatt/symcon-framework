@@ -6,8 +6,10 @@ declare(strict_types=1);
  * Test KachelEnergiefluss: Nachricht für eine Beispielanlage (Platzhalter-IDs, keine Kundendaten)
  * Aufruf: php tests/test_energiefluss.php [ausgabe.json]
  * Hannes Hacker - KNX Werkstatt
- * Version: v5
- * Erstellt: 29.12.2026, 09:29
+ * Version: v7
+ * Erstellt: 02.01.2027, 13:36
+ * v7: Versionszeile; Idents der Collectoren stehen jetzt in libs/CollectorBase.php
+ * v6: Ampel automatisch vom Collector
  * v5: Prüfung Visualisierungstyp je Symcon-Version
  * v4: Prüfungen Dezimalkomma
  * v3: Netz als Basiskomponente (Eigenschaften statt Teilnehmerzeile), Einheit kW, Inselbetrieb
@@ -150,6 +152,79 @@ $m->props['GridUnit'] = 'W';
 // Initiale Anzeige enthält Skript
 $tile = $m->GetVisualizationTile();
 check('Kachel mit handleMessage', str_contains($tile, '<script>handleMessage('), true);
+
+// Ampel automatisch vom Collector: Instanz 20000, Leistung 20001, Statusvariablen mit den echten Idents
+function collector(int $instance, int $flag, string $info, int $snapshot): void
+{
+    foreach (['Leistung' => 500, 'StatusFlag' => $flag, 'StatusInfo' => $info, 'SnapshotReady' => $snapshot] as $ident => $value) {
+        $id = $instance + 1 + array_search($ident, ['Leistung', 'StatusFlag', 'StatusInfo', 'SnapshotReady'], true);
+        $GLOBALS['IPS_VARS'][$id] = ['value' => $value, 'text' => (string) $value, 'updated' => time(), 'parent' => $instance, 'ident' => $ident];
+    }
+}
+$row = function (array $extra = []) use ($m): array {
+    $m->props['Participants'] = json_encode([array_merge(['Block' => 'hyb', 'Name' => 'Akku', 'PowerVariable' => 20001, 'StatusMode' => 'collector'], $extra)]);
+    $m->ApplyChanges();
+    return json_decode(end($m->sent), true)['hyb'][0];
+};
+$m->props['GridStatusMode'] = 'none';
+$m->names[20000] = 'SAX';
+$GLOBALS['IPS_MODULE'] = $m;
+
+collector(20000, 1, 'OK: alle Quellen frisch', time());
+$r = $row();
+check('Collector OK: grün', $r['st'], 'ok');
+check('Collector OK: kein Text', $r['msg'], null);
+check('Collector: Zeitgeber aktiv', $m->timers['AgeTimer'], 30000);
+check('Collector: angemeldet auf StatusInfo und Snapshot', isset($m->messages[20003], $m->messages[20004]), true);
+check('Collector: Prüfung nennt Instanz', str_contains($m->CheckStatus(), 'Akku: Collector „SAX“ erkannt, Ampel: grün'), true);
+
+collector(20000, 2, 'Warnung: Seriennummer fehlt (optional)', time());
+$r = $row();
+check('Collector Warnung: gelb', $r['st'], 'late');
+check('Collector Warnung: Text', $r['msg'], 'Warnung: Seriennummer fehlt (optional)');
+
+collector(20000, 3, 'Fehler: Leistung keine Daten seit 09:58', time());
+check('Collector Fehler: rot', $row()['st'], 'fail');
+
+collector(20000, 0, 'Testmodus: automatische Abfrage ist aus', 0);
+$r = $row();
+check('Collector Testmodus: rot', $r['st'], 'fail');
+check('Collector Testmodus: Text', $r['msg'], 'Testmodus: automatische Abfrage ist aus');
+
+collector(20000, 1, 'OK: alle Quellen frisch', time() - 300);
+$r = $row();
+check('Collector steht: gelb trotz OK', $r['st'], 'late');
+check('Collector steht: Text', str_starts_with($r['msg'], 'Collector steht seit '), true);
+check('Collector steht lange: rot', $row(['FailAfter' => 200])['st'], 'fail');
+
+// Zweite Variable aus einem anderen Collector: der schlechtere zählt
+collector(20000, 1, 'OK: alle Quellen frisch', time());
+collector(21000, 3, 'Fehler: Entladen', time());
+check('zwei Collectoren: schlechterer zählt', $row(['PowerVariable2' => 21001])['msg'], 'Fehler: Entladen');
+
+// Ohne Collector: keine Ampel, Kachel zeigt weiter an; manuelle Grundlagen bleiben neben einem Collector nutzbar
+$r = $row(['PowerVariable' => 10007]);
+check('ohne Collector: keine Ampel', $r['st'], 'none');
+check('ohne Collector: Leistung da', $r['p'], -380.0);
+check('ohne Collector: Prüfung sagt es', str_contains($m->CheckStatus(), 'Akku: kein Collector gefunden, Ampel: keine Ampel'), true);
+collector(20000, 3, 'Fehler: Leistung', time());
+$r = $row(['StatusMode' => 'age']);
+check('Alter bleibt vom Collector unberührt', [$r['st'], $r['msg']], ['ok', null]);
+
+// Netz über Collector
+$m->props['GridVariable'] = 20001;
+$m->props['GridStatusMode'] = 'collector';
+$row();
+check('Netz vom Collector', json_decode(end($m->sent), true)['grid']['msg'], 'Fehler: Leistung');
+
+// Vertrag: die Idents müssen zu den Collectoren im selben Repo passen
+$source = file_get_contents(__DIR__ . '/../libs/CollectorBase.php');
+foreach (['StatusFlag', 'StatusInfo', 'SnapshotReady'] as $ident) {
+    check("Collector legt $ident an", (bool) preg_match("/RegisterVariable\\w+\\('$ident'/", $source), true);
+}
+
+$form = json_decode($m->GetConfigurationForm(), true);
+check('Versionszeile im Formular', (bool) preg_match('/^KachelEnergiefluss v\d+ · .*Build \d+$/', $form['elements'][0]['caption']), true);
 
 if (isset($argv[1])) {
     file_put_contents($argv[1], json_encode($msg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));

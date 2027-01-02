@@ -2,14 +2,19 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../libs/AddOnVersion.php';
+
 /**
  * KachelEnergiefluss - HTML-SDK-Kachel Energiefluss (Symcon AddOns)
  * Vier Blöcke: Erzeuger oben, Gebäude links, Verbraucher rechts, Hybride (Akku, Netz) unten.
  * Teilnehmer frei konfigurierbar (Liste im Instanzformular), keine IDs im Code. Das Modul schreibt nie.
  *
  * Hannes Hacker - KNX Werkstatt
- * Version: v6
- * Erstellt: 29.12.2026, 10:01
+ * Version: v8
+ * Erstellt: 02.01.2027, 13:36
+ * v8: Versionszeile oben im Formular
+ * v7: Ampel "Automatisch (vom Collector)": Status, Meldung und Stillstand kommen vom Collector, zu dem die
+ *     Leistungsvariable gehört. Alle anderen Ampelgrundlagen unverändert. Ampelprüfung im Formular.
  * v6: nur Kopfkommentar, Bibliothek heißt jetzt Symcon AddOns
  * v5: ab Symcon 9.1 Visualisierungstyp 2 (HTML-SDK auch in der Vollansicht), darunter weiter 1
  * v4: Dezimalkomma: reine Zahl+Einheit-Texte aus GetValueFormatted mit Punkt werden auf Komma umgestellt
@@ -31,8 +36,14 @@ class KachelEnergiefluss extends IPSModule
     private const STATUS_AGE = 'age';
     private const STATUS_INSTANCE = 'instance';
     private const STATUS_BOOL = 'bool';
+    private const STATUS_COLLECTOR = 'collector';
+    private const STATUS_MODES = [self::STATUS_AGE, self::STATUS_INSTANCE, self::STATUS_BOOL, self::STATUS_COLLECTOR];
 
-    // Zeitgeber für die Ampel "age": Alter wächst auch ohne Aktualisierung
+    // Vertrag mit dem Collector: Idents der drei Statusvariablen neben der Leistungsvariable. Jedes Modul, das
+    // diese drei anlegt, wird erkannt. Werte von StatusFlag: 0 noch nichts gelesen, 1 OK, 2 Warnung, 3 Fehler
+    private const COLLECTOR_IDENTS = ['flag' => 'StatusFlag', 'info' => 'StatusInfo', 'snapshot' => 'SnapshotReady'];
+
+    // Zeitgeber für die Ampeln "age" und "collector": Alter wächst auch ohne Aktualisierung
     private const AGE_TIMER_SECONDS = 30;
 
     public function Create()
@@ -96,7 +107,13 @@ class KachelEnergiefluss extends IPSModule
             if ($p['StatusMode'] === self::STATUS_INSTANCE && $this->ObjectID($p['StatusObject'])) {
                 $this->RegisterMessage($p['StatusObject'], IM_CHANGESTATUS);
             }
-            $useAge = $useAge || $p['StatusMode'] === self::STATUS_AGE;
+            if ($p['StatusMode'] === self::STATUS_COLLECTOR) {
+                // StatusInfo kommt in jedem Lauf nach StatusFlag, auch beim Umschalten in den Testmodus
+                foreach ($this->Collectors($p) as $collector) {
+                    array_push($watched, $collector['info'], $collector['snapshot']);
+                }
+            }
+            $useAge = $useAge || in_array($p['StatusMode'], [self::STATUS_AGE, self::STATUS_COLLECTOR], true);
         }
         foreach (array_unique($watched) as $variableID) {
             if ($this->VariableID($variableID)) {
@@ -126,6 +143,37 @@ class KachelEnergiefluss extends IPSModule
         $this->UpdateVisualizationValue($this->GetFullUpdateMessage());
     }
 
+    /**
+     * Formular "Ampel prüfen": je Teilnehmer eine Zeile, woher die Ampel kommt und was sie gerade zeigt.
+     */
+    public function CheckStatus(): string
+    {
+        $labels = ['ok' => 'grün', 'late' => 'gelb', 'fail' => 'rot', 'none' => 'keine Ampel'];
+        $lines = [];
+        foreach (array_merge($this->GetParticipants(), $this->GetGrid() ? [$this->GetGrid()] : []) as $p) {
+            $source = 'manuell eingestellt';
+            if ($p['StatusMode'] === self::STATUS_NONE) {
+                $source = 'keine Grundlage gewählt';
+            } elseif ($p['StatusMode'] === self::STATUS_COLLECTOR) {
+                $names = array_map(function ($id) {
+                    return '„' . IPS_GetName($id) . '“';
+                }, array_keys($this->Collectors($p)));
+                $source = count($names) ? 'Collector ' . implode(' und ', $names) . ' erkannt' : 'kein Collector gefunden';
+            }
+            $row = $this->Row($p);
+            $lines[] = $p['Name'] . ': ' . $source . ', Ampel: ' . $labels[$row['st']] . ($row['msg'] !== null ? ' (' . $row['msg'] . ')' : '');
+        }
+        return count($lines) ? implode("\n", $lines) : 'Keine Teilnehmer eingetragen.';
+    }
+
+    public function GetConfigurationForm(): string
+    {
+        $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true);
+        // Erstes Element ist die Versionszeile
+        $form['elements'][0]['caption'] = AddOnVersion::line(['KachelEnergiefluss' => __FILE__]);
+        return (string) json_encode($form);
+    }
+
     public function GetVisualizationTile()
     {
         // Erste Anzeige: dieselbe Nachricht wie bei Updates; json_encode auf den JSON-String,
@@ -151,10 +199,10 @@ class KachelEnergiefluss extends IPSModule
 
         // Netz: Basiskomponente, keine Zeile; Inselbetrieb ohne Werte
         $gridConfig = $this->GetGrid();
-        $grid = ['island' => true, 'st' => 'none', 'ts' => null, 'p' => null];
+        $grid = ['island' => true, 'st' => 'none', 'msg' => null, 'ts' => null, 'p' => null];
         if ($gridConfig !== null) {
             $g = $this->Row($gridConfig);
-            $grid = ['island' => false, 'st' => $g['st'], 'ts' => $g['ts'], 'p' => $g['p']];
+            $grid = ['island' => false, 'st' => $g['st'], 'msg' => $g['msg'], 'ts' => $g['ts'], 'p' => $g['p']];
             if ($g['ts'] !== null) {
                 $newest[] = $g['ts'];
             }
@@ -215,7 +263,7 @@ class KachelEnergiefluss extends IPSModule
                 'Invert'         => (bool) ($p['Invert'] ?? false),
                 'InfoVariable'   => (int) ($p['InfoVariable'] ?? 0),
                 'SocVariable'    => (int) ($p['SocVariable'] ?? 0),
-                'StatusMode'     => in_array($p['StatusMode'] ?? '', [self::STATUS_AGE, self::STATUS_INSTANCE, self::STATUS_BOOL], true)
+                'StatusMode'     => in_array($p['StatusMode'] ?? '', self::STATUS_MODES, true)
                     ? $p['StatusMode'] : self::STATUS_NONE,
                 'LateAfter'      => max(1, (int) ($p['LateAfter'] ?? 120)),
                 'FailAfter'      => max(1, (int) ($p['FailAfter'] ?? 600)),
@@ -246,7 +294,7 @@ class KachelEnergiefluss extends IPSModule
             'Invert'         => $this->ReadPropertyBoolean('GridInvert'),
             'InfoVariable'   => 0,
             'SocVariable'    => 0,
-            'StatusMode'     => in_array($mode, [self::STATUS_AGE, self::STATUS_INSTANCE, self::STATUS_BOOL], true) ? $mode : self::STATUS_NONE,
+            'StatusMode'     => in_array($mode, self::STATUS_MODES, true) ? $mode : self::STATUS_NONE,
             'LateAfter'      => max(1, $this->ReadPropertyInteger('GridLateAfter')),
             'FailAfter'      => max(1, $this->ReadPropertyInteger('GridFailAfter')),
             'StatusObject'   => $this->ReadPropertyInteger('GridStatusObject'),
@@ -288,11 +336,16 @@ class KachelEnergiefluss extends IPSModule
             $power = $power == 0 ? 0.0 : $power;   // -0 vermeiden
         }
 
+        [$status, $message] = $p['StatusMode'] === self::STATUS_COLLECTOR
+            ? $this->CollectorStatus($p)
+            : [$this->Status($p, $ts), null];
+
         $row = [
             'name' => $p['Name'],
             'icon' => $p['Icon'],
             'kind' => $kind,
-            'st'   => $this->Status($p, $ts),
+            'st'   => $status,
+            'msg'  => $message,   // Klartext vom Collector, null = Kachel bildet den Statustext selbst
             'ts'   => $ts,
             'txt'  => $txt,
             'p'    => $power,
@@ -335,6 +388,58 @@ class KachelEnergiefluss extends IPSModule
             default:
                 return 'none';
         }
+    }
+
+    /**
+     * Collector zu den Leistungsvariablen: [Instanz-ID => Variablen-IDs nach COLLECTOR_IDENTS].
+     * Leer, wenn neben keiner Leistungsvariable alle drei Statusvariablen liegen.
+     */
+    private function Collectors(array $p): array
+    {
+        $collectors = [];
+        foreach ([$p['PowerVariable'], $p['PowerVariable2']] as $variableID) {
+            if (!$this->VariableID($variableID)) {
+                continue;
+            }
+            $parentID = IPS_GetParent($variableID);
+            $ids = [];
+            foreach (self::COLLECTOR_IDENTS as $key => $ident) {
+                // @: Symcon warnt, wenn es den Ident nicht gibt; das ist hier der Normalfall ohne Collector
+                $ids[$key] = $this->VariableID((int) @IPS_GetObjectIDByIdent($ident, $parentID));
+            }
+            if (!in_array(0, $ids, true)) {
+                $collectors[$parentID] = $ids;
+            }
+        }
+        return $collectors;
+    }
+
+    /**
+     * Bewertung des Collectors übernehmen: [Ampel, Klartext]. Selbst geprüft wird nur, ob der Collector noch
+     * läuft, denn das kann er nicht melden. Bei zwei Collectoren (2. Variable) zählt der schlechtere.
+     */
+    private function CollectorStatus(array $p): array
+    {
+        $rank = ['none' => 0, 'ok' => 1, 'late' => 2, 'fail' => 3];
+        $result = ['none', null];
+        foreach ($this->Collectors($p) as $ids) {
+            $flag = (int) GetValue($ids['flag']);
+            $current = [[1 => 'ok', 2 => 'late'][$flag] ?? 'fail', (string) GetValue($ids['info'])];
+
+            $snapshot = (int) GetValue($ids['snapshot']);
+            $age = time() - $snapshot;
+            $running = $age > $p['FailAfter'] ? 'fail' : ($age > $p['LateAfter'] ? 'late' : 'ok');
+            if ($rank[$running] > $rank[$current[0]]) {
+                $current = [$running, 'Collector steht seit ' . date($age < 86400 ? 'H:i' : 'd.m. H:i', $snapshot)];
+            }
+            if ($current[0] === 'ok') {
+                $current[1] = null;
+            }
+            if ($rank[$current[0]] > $rank[$result[0]]) {
+                $result = $current;
+            }
+        }
+        return $result;
     }
 
     // ---------------------------------------------------------------------
